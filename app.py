@@ -9,9 +9,6 @@ from flask import Flask, request, jsonify, render_template_string, session
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "mysql_master_studio_secret_2026")
 
-TEACHER_LOGIN = os.environ.get("TEACHER_LOGIN", "admin")
-TEACHER_PASSWORD = os.environ.get("TEACHER_PASSWORD", "12345")
-
 DB_PATH = "sql_studio_user.db"
 QUESTIONS_FILE = "savollar.txt"
 
@@ -31,155 +28,326 @@ TOPICS = [
 ]
 
 GAME_MODES = [
-    {"id": "blocks_9_2", "icon": "🧱", "title": "9 Blokdan 2 Tasini Olib Tashlash (7 Blok)", "desc": "9 ta SQL blok ichidan 2 tasi olib tashlanadi (7 tasi qoladi). Kerakli bloklarni to'g'ri tartibda tering."},
-    {"id": "fill_blocks", "icon": "🧩", "title": "Bo'sh Joyni To'ldirish (4 Blok)", "desc": "SQL so'rovdagi tushirib qoldirilgan joyga 4 ta blokdan mosini tanlab qo'ying."},
-    {"id": "sprint", "icon": "⚡", "title": "Tezkor SQL Sprint", "desc": "Belgilangan soniyalar ichida 4 ta variantdan to'g'ri SQL so'rovni toping."},
-    {"id": "syntax_hunter", "icon": "🎯", "title": "To'g'ri Sintaksisni Topish", "desc": "O'xshash variantlar orasidan sintaktik xatosiz SQL buyruqni aniqlang."},
-    {"id": "bug_hunter", "icon": "🐞", "title": "Xatoni Topish (SQL Debug)", "desc": "Ataylab xato yozilgan SQL kod beriladi — qaysi qismida xato borligini toping."},
-    {"id": "output_predict", "icon": "🔮", "title": "Natijani Bashorat Qilish", "desc": "Berilgan SQL so'rov bajarilganda qanday natija yoki ustun qaytishini toping."},
-    {"id": "sql_match", "icon": "🔗", "title": "Juftliklarni Moslashtirish", "desc": "SQL operator va kalit so'zlarni ularning aniq vazifasiga moslashtiring."},
-    {"id": "true_false", "icon": "⚖️", "title": "To'g'ri / Noto'g'ri (Blitz)", "desc": "Berilgan SQL kod va ta'rif mos kelishini tezkor To'g'ri yoki Noto'g'ri deb baholang."},
-    {"id": "write_sql", "icon": "⌨️", "title": "Kodni Qo'lda Yozish (Live SQL)", "desc": "Topshiriq shartiga mos SQL so'rovni klaviaturada o'zingiz yozib tekshiring."}
+    {
+        "id": "fill_typing",
+        "icon": "⌨️",
+        "title": "Bo'sh Joyni To'ldirish (Klaviaturadan Yozish)",
+        "desc": "SQL so'rovdagi tushirib qoldirilgan kalit so'zlarni klaviaturadan yozib to'ldiring."
+    },
+    {
+        "id": "fill_blocks",
+        "icon": "🧩",
+        "title": "Bo'sh Joyni To'ldirish (Blokli)",
+        "desc": "SQL so'rovdagi bo'sh o'rinlarga pastdagi mos bloklarni tanlab joylashtiring."
+    },
+    {
+        "id": "sql_match",
+        "icon": "🔗",
+        "title": "SQL Juftliklarini Moslashtirish",
+        "desc": "SQL operator va kod parchalarini ularning aniq vazifasiga moslashtiring."
+    },
+    {
+        "id": "bug_fixer",
+        "icon": "🐞",
+        "title": "SQL Kodni Ta'mirlash",
+        "desc": "Xato yozilgan tayyor SQL kodni topib, to'g'rilab yozing va tekshiring."
+    },
+    {
+        "id": "table_sim",
+        "icon": "📊",
+        "title": "Natijani Aniqlash (Jadval Simulyatori)",
+        "desc": "Berilgan namuna jadval va SQL so'rov asosida qanday natija chiqishini aniqlang."
+    },
+    {
+        "id": "blitz_tf",
+        "icon": "⚡",
+        "title": "Tezkor SQL Dueti (Blitz)",
+        "desc": "Berilgan vazifa va SQL kod mos kelishini tezkor To'g'ri yoki Noto'g'ri deb baholang."
+    }
 ]
 
 LESSONS_DATA = {
     "1. SQL Asoslari & SELECT": {
         "title": "1-Mavzu: SQL Asoslari va SELECT Operatori",
-        "desc": "SQL (Structured Query Language) - relyatsion ma'lumotlar bazalarini boshqarish tili. SELECT operatori jadvaldan ma'lumotlarni o'qish va tanlab olish uchun ishlatiladi.",
-        "syntax": "SELECT ustun1, ustun2 FROM jadval_nomi;\nSELECT * FROM jadval_nomi;\nSELECT DISTINCT ustun1 FROM jadval_nomi;",
-        "points": [
-            "SELECT * - jadvaldagi barcha ustunlarni chiqaradi.",
-            "DISTINCT - takrorlanuvchi qiymatlarni olib tashlab, faqat noyoblarini ko'rsatadi.",
-            "AS - ustun yoki jadvalga vaqtinchalik taxallus (alias) berish uchun ishlatiladi."
+        "why": "Ma'lumotlar bazasida saqlanayotgan millionlab yozuvlar ichidan aynan bizga kerakli ustunlar va qatorlarni tez va aniq ajratib olish uchun SELECT operatori ishlatiladi.",
+        "desc": "SQL (Structured Query Language) — relyatsion ma'lumotlar bazalari bilan muloqot qilish tili. SELECT buyrug'i bazadagi ma'lumotlarni o'zgartirmaydi, balki ularni o'qib, ekran yoki dasturga qaytaradi.",
+        "steps": [
+            "1-qadam: FROM kalit so'zi orqali qaysi jadvaldan ma'lumot olinishini ko'rsating.",
+            "2-qadam: SELECT dan keyin kerakli ustun nomlarini vergul bilan ajratib yozing (yoki barchasi uchun * qo'ying).",
+            "3-qadam: Takroriy qiymatlarni yo'qotish kerak bo'lsa DISTINCT qo'shing, ustun nomini chiroyli ko'rsatish uchun AS taxallusidan foydalaning."
         ],
-        "example": "SELECT ism AS xodim_ismi, lavozim FROM xodimlar;"
+        "syntax": "SELECT ustun1, ustun2 FROM jadval_nomi;\nSELECT * FROM jadval_nomi;\nSELECT DISTINCT shahar FROM mijozlar;\nSELECT ism AS xodim_ismi, maosh * 12 AS yillik_daromad FROM xodimlar;",
+        "mistakes": [
+            "Ustun nomlari orasiga vergul qo'yishni unutish (SELECT ism lavozim FROM xodimlar — xato!).",
+            "Oxirgi ustundan keyin FROM oldidan ortiqcha vergul qoldirish (SELECT ism, FROM xodimlar — xato!)."
+        ],
+        "example": "SELECT ism AS xodim, lavozim FROM xodimlar;"
     },
     "2. Filtrlash: WHERE, LIKE, IN, BETWEEN": {
         "title": "2-Mavzu: Ma'lumotlarni Filtrlash (WHERE, LIKE, IN, BETWEEN)",
-        "desc": "WHERE kalit so'zi faqat berilgan shartga javob beruvchi qatorlarni ajratib olish imkonini beradi.",
-        "syntax": "SELECT * FROM jadval WHERE shart;\nSELECT * FROM jadval WHERE ustun BETWEEN 10 AND 50;\nSELECT * FROM jadval WHERE ustun LIKE 'A%';",
-        "points": [
-            "BETWEEN a AND b - a dan b gacha bo'lgan oraliqni (chegaralar bilan) tekshiradi.",
-            "IN (v1, v2, ...) - qiymat ro'yxatdagi elementlardan biriga tengligini tekshiradi.",
-            "LIKE - matnli qidiruv (% - istalgan belgilar ketma-ketligi, _ - bitta belgi).",
-            "IS NULL / IS NOT NULL - bo'sh qiymatlarni tekshirish uchun ishlatiladi."
+        "why": "Jadvaldagi barcha ma'lumotlarni emas, balki ma'lum bir shartga mos keladigan (masalan, faqat Toshkentlik yoki maoshi 5 milliondan yuqori) yozuvlarni topish uchun kerak.",
+        "desc": "WHERE kalit so'zi FROM dan keyin yoziladi va har bir qatorni mantiqiy shart asosida tekshiradi. Faqat shart rost (TRUE) bo'lgan qatorlar natijaga kiritiladi.",
+        "steps": [
+            "1-qadam: WHERE dan keyin ustun nomi va taqqoslash operatorini (=, !=, >, <, >=, <=) yozing.",
+            "2-qadam: Bir nechta shartlarni AND (ikkalasi ham bajarilishi shart) yoki OR (kamida bittasi bajarilishi shart) bilan birlashtiring.",
+            "3-qadam: Oraliq qiymatlar uchun BETWEEN, ro'yxat uchun IN, matn qismini qidirish uchun LIKE ishlating."
         ],
-        "example": "SELECT * FROM mahsulotlar WHERE narx BETWEEN 50000 AND 200000 AND nomi LIKE 'N%';"
+        "syntax": "SELECT * FROM mahsulotlar WHERE narx BETWEEN 50000 AND 200000;\nSELECT * FROM talabalar WHERE shahar IN ('Toshkent', 'Samarqand', 'Namangan');\nSELECT * FROM xodimlar WHERE ism LIKE 'A%';\nSELECT * FROM mijozlar WHERE telefon IS NOT NULL;",
+        "mistakes": [
+            "NULL qiymatni '=' belgisi bilan tekshirish (WHERE telefon = NULL ishlamaydi, WHERE telefon IS NULL yozish kerak).",
+            "Matnli qiymatlarni qo'shtirnoqsiz yozish (WHERE ism = Ali — xato, WHERE ism = 'Ali' — to'g'ri)."
+        ],
+        "example": "SELECT * FROM mahsulotlar WHERE narx >= 100000 AND nomi LIKE '%Pro%';"
     },
     "3. Tartiblash va Cheklash: ORDER BY, LIMIT": {
         "title": "3-Mavzu: Natijalarni Tartiblash (ORDER BY) va Cheklash (LIMIT)",
-        "desc": "ORDER BY natijalarni o'sish (ASC) yoki kamayish (DESC) tartibida saralaydi, LIMIT esa chiqariladigan qatorlar sonini cheklaydi.",
-        "syntax": "SELECT * FROM jadval ORDER BY ustun DESC LIMIT 10 OFFSET 5;",
-        "points": [
-            "ASC - o'sish tartibi (sukut bo'yicha).",
-            "DESC - kamayish tartibi (katta qiymatdan kichik qiymatga).",
-            "LIMIT N - faqat N ta qatorni qaytaradi.",
-            "OFFSET M - dastlabki M ta qatorni o'tkazib yuboradi (sahifalash uchun qulay)."
+        "why": "Eng qimmat 5 ta mahsulotni, eng yuqori ball olgan 10 ta talabani yoki eng so'nggi buyurtmalarni birinchi o'rinda ko'rsatish uchun zarur.",
+        "desc": "ORDER BY olingan natijalarni alifbo yoki son qiymati bo'yicha tartiblaydi. LIMIT esa ekranga chiqariladigan qatorlar sonini cheklaydi.",
+        "steps": [
+            "1-qadam: WHERE shartidan keyin ORDER BY ustun_nomi yozing.",
+            "2-qadam: O'sish tartibi uchun ASC (sukut bo'yicha), kamayish tartibi uchun DESC qo'shing.",
+            "3-qadam: Eng oxirida LIMIT N va kerak bo'lsa OFFSET M (sahifalash uchun) qo'ying."
         ],
-        "example": "SELECT * FROM xodimlar ORDER BY maosh DESC LIMIT 5;"
+        "syntax": "SELECT * FROM xodimlar ORDER BY maosh DESC LIMIT 5;\nSELECT * FROM mahsulotlar ORDER BY kategoriya ASC, narx DESC;\nSELECT * FROM kitoblar ORDER BY id ASC LIMIT 10 OFFSET 20;",
+        "mistakes": [
+            "ORDER BY ni WHERE dan oldin yozib qo'yish (har doim WHERE birinchi, ORDER BY keyin keladi).",
+            "Bir nechta ustun bo'yicha tartiblashda har bir ustun uchun alohida ASC/DESC ko'rsatmaslik."
+        ],
+        "example": "SELECT ism, ball FROM talabalar ORDER BY ball DESC LIMIT 3;"
     },
     "4. Agregat Funksiyalar: COUNT, SUM, AVG, GROUP BY": {
         "title": "4-Mavzu: Agregat Funksiyalar va Guruhlash (GROUP BY, HAVING)",
-        "desc": "Agregat funksiyalar bir nechta qatorlar ustida hisob-kitob bajarib, bitta umumiy natija qaytaradi.",
-        "syntax": "SELECT bolim, COUNT(*), AVG(maosh) FROM xodimlar GROUP BY bolim HAVING AVG(maosh) > 5000000;",
-        "points": [
-            "COUNT(*) - qatorlar sonini hisoblaydi.",
-            "SUM(ustun) - raqamli ustun yig'indisini topadi.",
-            "AVG(ustun) - o'rtacha qiymatni hisoblaydi; MIN() va MAX() - eng kichik va eng katta qiymatlar.",
-            "HAVING - GROUP BY bilan guruhlangan natijalarga shart qo'yish uchun ishlatiladi."
+        "why": "Har bir bo'limda nechta xodim borligini, o'rtacha maoshni yoki har bir kategoriya bo'yicha umumiy savdo summasini hisoblash uchun ishlatiladi.",
+        "desc": "Agregat funksiyalar ko'plab qatorlarni bitta umumlashtirilgan natijaga aylantiradi. GROUP BY ma'lumotlarni guruhlarga ajratadi, HAVING esa guruhlangan natijalarga shart qo'yadi.",
+        "steps": [
+            "1-qadam: SELECT ichida guruhlanadigan ustunni va agregat funksiyani (COUNT, SUM, AVG, MIN, MAX) yozing.",
+            "2-qadam: GROUP BY dan keyin SELECT dagi oddiy ustun nomini aynan takrorlang.",
+            "3-qadam: Agregat natijaga shart qo'yish uchun WHERE emas, HAVING ishlating."
         ],
-        "example": "SELECT kategoriya, SUM(miqdor) AS jami FROM buyurtmalar GROUP BY kategoriya;"
+        "syntax": "SELECT bolim, COUNT(*) AS soni, AVG(maosh) AS ortacha FROM xodimlar GROUP BY bolim;\nSELECT mijoz_id, SUM(summa) AS jami FROM buyurtmalar GROUP BY mijoz_id HAVING SUM(summa) > 1000000;",
+        "mistakes": [
+            "WHERE ichida agregat funksiya ishlatish (WHERE COUNT(*) > 5 — sintaksis xato, HAVING COUNT(*) > 5 bo'lishi kerak).",
+            "SELECT da yozilgan oddiy ustunni GROUP BY da ko'rsatmaslik."
+        ],
+        "example": "SELECT bolim, COUNT(*) AS xodimlar_soni, MAX(maosh) AS eng_yuqori FROM xodimlar GROUP BY bolim;"
     },
     "5. Jadvallarni Bog'lash: INNER, LEFT, RIGHT JOIN": {
         "title": "5-Mavzu: Jadvallarni O'zaro Bog'lash (JOIN Turlari)",
-        "desc": "Relyatsion bazalarda ma'lumotlar bir nechta jadvallarga bo'linadi. JOIN ularni umumiy kalit ustun orqali birlashtiradi.",
-        "syntax": "SELECT a.ism, b.summa FROM mijozlar a INNER JOIN buyurtmalar b ON a.id = b.mijoz_id;",
-        "points": [
-            "INNER JOIN - har ikkala jadvalda ham mos keluvchi qatorlarni qaytaradi.",
-            "LEFT JOIN - chap jadvaldagi barcha qatorlarni va o'ng jadvaldan moslarini qaytaradi.",
-            "RIGHT JOIN - o'ng jadvaldagi barcha qatorlarni va chap jadvaldan moslarini qaytaradi.",
-            "CROSS JOIN - ikki jadvalning barcha mumkin bo'lgan juftliklarini (Dekart ko'paytma) yaratadi."
+        "why": "Real loyihalarda ma'lumotlar takrorlanmasligi uchun alohida jadvallarga bo'linadi (masalan: mijozlar va buyurtmalar). Ularni birlashtirib yaxlit hisobot olish uchun JOIN kerak.",
+        "desc": "JOIN ikki yoki undan ortiq jadvalni umumiy bog'lovchi ustun (Primary Key va Foreign Key) orqali birlashtiradi.",
+        "steps": [
+            "1-qadam: Asosiy jadvalni FROM dan keyin yozing va qisqa taxallus bering (masalan: m).",
+            "2-qadam: Kerakli JOIN turini (INNER JOIN yoki LEFT JOIN) va ikkinchi jadvalni yozing.",
+            "3-qadam: ON kalit so'zi orqali qaysi ustunlar teng bo'lishini ko'rsating (ON m.id = b.mijoz_id)."
         ],
-        "example": "SELECT x.ism, b.miqdor FROM xodimlar x LEFT JOIN buyurtmalar b ON x.id = b.xodim_id;"
+        "syntax": "SELECT m.ism, b.sana, b.summa FROM mijozlar m INNER JOIN buyurtmalar b ON m.id = b.mijoz_id;\nSELECT m.ism, b.summa FROM mijozlar m LEFT JOIN buyurtmalar b ON m.id = b.mijoz_id;",
+        "mistakes": [
+            "ON shartini unutish (bu holda ikki jadvalning barcha qatorlari bir-biriga ko'payib ketadi).",
+            "Ikkala jadvalda ham bir xil nomli ustun (masalan: id) bo'lganda jadval nomini ko'rsatmaslik (m.id deb yozish shart)."
+        ],
+        "example": "SELECT x.ism, b.nomi AS bolim_nomi FROM xodimlar x LEFT JOIN bolimlar b ON x.bolim_id = b.id;"
     },
     "6. Subquery & UNION": {
         "title": "6-Mavzu: Ichki So'rovlar (Subquery) va UNION",
-        "desc": "Subquery - bir SQL so'rov ichida yozilgan ikkinchi SELECT so'rovdir. UNION esa bir nechta SELECT natijalarini birlashtiradi.",
-        "syntax": "SELECT * FROM xodimlar WHERE maosh > (SELECT AVG(maosh) FROM xodimlar);\nSELECT ism FROM talabalar UNION SELECT ism FROM oqituvchilar;",
-        "points": [
-            "Subquery WHERE, FROM yoki SELECT ichida ishlatilishi mumkin.",
-            "UNION - natijalarni birlashtiradi va dublikatlarni olib tashlaydi.",
-            "UNION ALL - barcha qatorlarni dublikatlari bilan birga birlashtiradi (tezroq ishlaydi)."
+        "why": "Oldindan aniq qiymati ma'lum bo'lmagan shartlarni (masalan, o'rtacha maoshdan ko'p oladigan xodimlarni) bitta so'rovda topish va turli jadvallar natijalarini birlashtirish uchun ishlatiladi.",
+        "desc": "Subquery — asosiy SQL so'rov ichida qavs ichiga olingan yordamchi SELECT so'rov. UNION esa ikki SELECT natijasini ustma-ust birlashtiradi.",
+        "steps": [
+            "1-qadam: Ichki so'rovni albatta yumaloq qavslar ( ... ) ichiga yozing.",
+            "2-qadam: Ichki so'rov bitta qiymat qaytarsa '=', ko'p qiymat qaytarsa 'IN' operatoridan foydalaning.",
+            "3-qadam: UNION ishlatganda har ikkala SELECT dagi ustunlar soni bir xil bo'lishini tekshiring."
+        ],
+        "syntax": "SELECT ism, maosh FROM xodimlar WHERE maosh > (SELECT AVG(maosh) FROM xodimlar);\nSELECT ism FROM talabalar UNION SELECT ism FROM oqituvchilar;\nSELECT ism FROM talabalar UNION ALL SELECT ism FROM oqituvchilar;",
+        "mistakes": [
+            "Ko'p qator qaytaruvchi Subquery oldidan '=' ishlatish (IN ishlatish kerak).",
+            "UNION da ikki SELECT ning ustunlar sonini har xil qilib qo'yish."
         ],
         "example": "SELECT nomi, narx FROM mahsulotlar WHERE narx = (SELECT MAX(narx) FROM mahsulotlar);"
     },
     "7. Jadval Yaratish va Tuzilma: CREATE, ALTER, DROP": {
         "title": "7-Mavzu: DDL Buyruqlari (CREATE, ALTER, DROP, TRUNCATE)",
-        "desc": "DDL (Data Definition Language) buyruqlari ma'lumotlar bazasi ob'ektlari tuzilmasini yaratish va o'zgartirish uchun xizmat qiladi.",
-        "syntax": "CREATE TABLE talabalar (id INTEGER PRIMARY KEY AUTOINCREMENT, ism TEXT, ball INTEGER);\nALTER TABLE talabalar ADD guruh TEXT;\nDROP TABLE talabalar;",
-        "points": [
-            "CREATE TABLE - yangi jadval va uning ustunlarini yaratadi.",
-            "ALTER TABLE - mavjud jadvalga ustun qo'shadi, o'zgartiradi yoki o'chiradi.",
-            "DROP TABLE - jadvalni va undagi barcha ma'lumotlarni butunlay o'chiradi.",
-            "TRUNCATE TABLE - jadval tuzilmasini saqlab, ichidagi barcha qatorlarni tozalaydi."
+        "why": "Ma'lumotlar bazasini noldan loyihalash, yangi jadvallar ochish, mavjud jadvalga yangi ustun qo'shish yoki keraksiz jadvalni o'chirish uchun ishlatiladi.",
+        "desc": "DDL (Data Definition Language) — ma'lumotlar bazasi sxemasi va jadvallar strukturasini boshqaruvchi buyruqlar majmuasi.",
+        "steps": [
+            "1-qadam: CREATE TABLE jadval_nomi dan so'ng qavs ichida ustun nomi va ma'lumot turini (INTEGER, TEXT, REAL) yozing.",
+            "2-qadam: Mavjud jadvalga ustun qo'shish uchun ALTER TABLE jadval ADD ustun turi buyrug'ini bering.",
+            "3-qadam: Jadvalni butunlay o'chirish uchun DROP TABLE jadval_nomi ishlating."
+        ],
+        "syntax": "CREATE TABLE talabalar (id INTEGER PRIMARY KEY AUTOINCREMENT, ism TEXT NOT NULL, ball INTEGER);\nALTER TABLE talabalar ADD guruh TEXT;\nDROP TABLE IF EXISTS eski_jadval;",
+        "mistakes": [
+            "Allaqachon mavjud bo'lgan jadval nomi bilan qayta CREATE TABLE qilish (IF NOT EXISTS ishlatish xavfsiz).",
+            "DROP TABLE va DELETE FROM ni adashtirish (DROP jadvalning o'zini ham yo'q qiladi)."
         ],
         "example": "CREATE TABLE kurslar (id INTEGER PRIMARY KEY AUTOINCREMENT, nomi TEXT NOT NULL, narx INTEGER);"
     },
     "8. Ma'lumotlarni Boshqarish: INSERT, UPDATE, DELETE": {
         "title": "8-Mavzu: DML Buyruqlari (INSERT, UPDATE, DELETE)",
-        "desc": "DML (Data Manipulation Language) jadval ichidagi yozuvlarni qo'shish, yangilash va o'chirish imkonini beradi.",
-        "syntax": "INSERT INTO jadval (ustun1, ustun2) VALUES ('qiymat1', 100);\nUPDATE jadval SET ustun1 = 'yangi' WHERE id = 1;\nDELETE FROM jadval WHERE id = 1;",
-        "points": [
-            "INSERT INTO - jadvalga yangi qator(lar) kiritadi.",
-            "UPDATE ... SET ... WHERE - shartga mos qatorlarni yangilaydi (WHERE unutilsa barcha qatorlar o'zgaradi!).",
-            "DELETE FROM ... WHERE - shartga mos qatorlarni o'chiradi."
+        "why": "Jadvalga yangi foydalanuvchi qo'shish, telefon raqami yoki narxni yangilash hamda eskirgan yozuvlarni o'chirish uchun asosiy buyruqlar.",
+        "desc": "DML (Data Manipulation Language) — jadval ichidagi qatorlar ustida amallar bajaradi.",
+        "steps": [
+            "1-qadam: INSERT INTO jadval (ustun1, ustun2) VALUES (qiymat1, qiymat2) orqali yangi yozuv kiriting.",
+            "2-qadam: UPDATE jadval SET ustun = yangi_qiymat WHERE shart orqali ma'lumotni yangilang.",
+            "3-qadam: DELETE FROM jadval WHERE shart orqali keraksiz qatorni o'chiring."
         ],
-        "example": "UPDATE xodimlar SET maosh = maosh * 1.15 WHERE bolim = 'IT';"
+        "syntax": "INSERT INTO talabalar (ism, ball) VALUES ('Sardor', 92);\nUPDATE talabalar SET ball = 95 WHERE ism = 'Sardor';\nDELETE FROM talabalar WHERE ball < 50;",
+        "mistakes": [
+            "UPDATE yoki DELETE buyruqlarida WHERE shartini unutish — bu jadvaldagi BARCHA yozuvlarni o'zgartirib yoki o'chirib yuboradi!",
+            "INSERT da ustunlar soni bilan VALUES ichidagi qiymatlar sonini mos kelmasligi."
+        ],
+        "example": "INSERT INTO kurslar (nomi, narx) VALUES ('MySQL Pro', 450000);"
     },
     "9. Cheklovlar (Constraints): PRIMARY KEY, FOREIGN KEY": {
         "title": "9-Mavzu: Ma'lumotlar Yaxlitligi Cheklovlari (Constraints)",
-        "desc": "Cheklovlar jadvalga noto'g'ri yoki takroriy ma'lumotlar kiritilishining oldini oladi.",
-        "syntax": "CREATE TABLE buyurtma (id INTEGER PRIMARY KEY, mijoz_id INTEGER REFERENCES mijozlar(id), soni INTEGER CHECK(soni > 0));",
-        "points": [
-            "PRIMARY KEY - har bir qatorni yagona identifikatsiya qiladi (NULL bo'lmaydi va takrorlanmaydi).",
-            "FOREIGN KEY - ikki jadval o'rtasidagi bog'liqlikni ta'minlaydi.",
-            "UNIQUE - ustundagi barcha qiymatlar turlicha bo'lishini talab qiladi.",
-            "NOT NULL va DEFAULT - majburiy maydon va boshlang'ich qiymat berish."
+        "why": "Bazaga noto'g'ri, bo'sh yoki takroriy ma'lumotlar kirib qolishining oldini olish va jadvallar o'rtasidagi mantiqiy bog'liqlikni himoyalash uchun zarur.",
+        "desc": "Constraints jadval yaratilayotganda ustunlarga qo'yiladigan qat'iy qoidalardir.",
+        "steps": [
+            "1-qadam: Har bir jadvalda yagona identifikator bo'lishi uchun PRIMARY KEY qo'ying.",
+            "2-qadam: Takrorlanmasligi kerak bo'lgan email yoki login ustunlariga UNIQUE bering.",
+            "3-qadam: Bo'sh qolmasligi shart bo'lgan maydonlarga NOT NULL, shartli tekshiruvga CHECK qo'shing."
         ],
-        "example": "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL);"
+        "syntax": "CREATE TABLE xodimlar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  email TEXT UNIQUE NOT NULL,\n  yosh INTEGER CHECK(yosh >= 18),\n  holat TEXT DEFAULT 'Faol'\n);",
+        "mistakes": [
+            "Bitta jadvalda ikkita PRIMARY KEY e'lon qilish.",
+            "FOREIGN KEY ulangan ota jadvalda mavjud bo'lmagan ID ni bola jadvalga kiritishga urinish."
+        ],
+        "example": "CREATE TABLE mijozlar (id INTEGER PRIMARY KEY AUTOINCREMENT, ism TEXT NOT NULL, telefon TEXT UNIQUE);"
     },
     "10. Indekslar (INDEX) va Ko'rinishlar (VIEW)": {
         "title": "10-Mavzu: Indekslar (INDEX) va Virtual Jadvallar (VIEW)",
-        "desc": "Katta hajmli jadvallarda qidiruvni tezlashtirish uchun INDEX, murakkab so'rovlarni soddalashtirish uchun VIEW ishlatiladi.",
-        "syntax": "CREATE INDEX idx_ism ON xodimlar(ism);\nCREATE VIEW it_xodimlar AS SELECT * FROM xodimlar WHERE bolim = 'IT';",
-        "points": [
-            "INDEX - SELECT va WHERE qidiruvlarini o'nlab barobar tezlashtiradi.",
-            "VIEW - saqlangan SELECT so'rov bo'lib, oddiy jadval kabi chaqiriladi.",
-            "DROP INDEX / DROP VIEW - indeks yoki ko'rinishni o'chiradi."
+        "why": "Jadvalda 100 000+ yozuv yig'ilganda qidiruv sekinlashadi — INDEX qidiruvni soniyaning mingdan bir ulushigacha tezlashtiradi. VIEW esa murakkab JOIN so'rovlarni soddalashtiradi.",
+        "desc": "INDEX kitob mundarijasi kabi ishlaydi. VIEW esa xotirada alohida ma'lumot saqlamaydigan, saqlab qo'yilgan SELECT so'rovdir.",
+        "steps": [
+            "1-qadam: Tez-tez WHERE va JOIN da qatnashadigan ustunga CREATE INDEX yarating.",
+            "2-qadam: Murakkab SELECT so'rovni CREATE VIEW nomi AS ... ko'rinishida saqlang.",
+            "3-qadam: Keyinchalik bu VIEW ga oddiy jadval kabi SELECT * FROM view_nomi deb murojaat qiling."
         ],
-        "example": "CREATE INDEX idx_mahsulot_nomi ON mahsulotlar(nomi);"
+        "syntax": "CREATE INDEX idx_xodim_ism ON xodimlar(ism);\nCREATE VIEW faol_talabalar AS SELECT ism, ball FROM talabalar WHERE ball >= 70;\nSELECT * FROM faol_talabalar;",
+        "mistakes": [
+            "Har bir ustunga keraksiz INDEX ochish (bu INSERT va UPDATE amallarini sekinlashtiradi).",
+            "VIEW ichiga ma'lumot kiritishga urinish (murakkab VIEW lar faqat o'qish uchun)."
+        ],
+        "example": "CREATE INDEX idx_kurs_nomi ON kurslar(nomi);"
     },
     "11. Tranzaksiyalar (ACID): COMMIT, ROLLBACK": {
         "title": "11-Mavzu: Tranzaksiyalar va ACID Tamoyillari",
-        "desc": "Tranzaksiya - bir nechta SQL amallarning yagona bo'linmas mantiqiy birligi (masalan, bank o'tkazmalari).",
-        "syntax": "BEGIN TRANSACTION;\nUPDATE hisoblar SET balans = balans - 500 WHERE id = 1;\nUPDATE hisoblar SET balans = balans + 500 WHERE id = 2;\nCOMMIT;",
-        "points": [
-            "COMMIT - tranzaksiya ichidagi barcha o'zgarishlarni bazaga doimiy saqlaydi.",
-            "ROLLBACK - xatolik yuz berganda barcha o'zgarishlarni bekor qilib, boshlang'ich holatga qaytaradi.",
-            "ACID - Atomicity (Atomarlik), Consistency (Izchillik), Isolation (Izolyatsiya), Durability (Barqarorlik)."
+        "why": "Bank o'tkazmasida bir hisobdan pul yechilib, ikkinchisiga tushmay qolishi kabi moliyaviy va mantiqiy falokatlarning oldini olish uchun ishlatiladi.",
+        "desc": "Tranzaksiya — bir nechta SQL buyruqlarning yagona bo'linmas bloki: yo hammasi muvaffaqiyatli bajariladi (COMMIT), yo hammasi bekor qilinadi (ROLLBACK).",
+        "steps": [
+            "1-qadam: BEGIN TRANSACTION; buyrug'i bilan tranzaksiyani oching.",
+            "2-qadam: Ketma-ket UPDATE yoki INSERT amallarini bajaring.",
+            "3-qadam: Hammasi to'g'ri bo'lsa COMMIT;, xatolik yuz bersa ROLLBACK; buyrug'ini bering."
         ],
-        "example": "BEGIN TRANSACTION; DELETE FROM arxiv; ROLLBACK;"
+        "syntax": "BEGIN TRANSACTION;\nUPDATE hisoblar SET balans = balans - 100000 WHERE id = 1;\nUPDATE hisoblar SET balans = balans + 100000 WHERE id = 2;\nCOMMIT;",
+        "mistakes": [
+            "Tranzaksiyani ochib, COMMIT yoki ROLLBACK bermasdan qoldirish (jadval bloklanib qolishi mumkin).",
+            "DDL buyruqlarini (DROP TABLE) tranzaksiya bilan qaytarishga urinish."
+        ],
+        "example": "BEGIN TRANSACTION; UPDATE kurslar SET narx = 500000 WHERE id = 1; COMMIT;"
     },
     "12. Funksiyalar: Matn, Sana va CASE WHEN": {
         "title": "12-Mavzu: SQL Funksiyalari va Shartli Mantiq (CASE WHEN)",
-        "desc": "SQL ichida matnlar, sanalar va shartli tarmoqlanishlar bilan ishlash uchun o'rnatilgan funksiyalar mavjud.",
-        "syntax": "SELECT UPPER(ism), COALESCE(telefon, 'Kiritilmagan'),\nCASE WHEN maosh > 8000000 THEN 'Yuqori' ELSE 'Standart' END AS daraja FROM xodimlar;",
-        "points": [
-            "UPPER() / LOWER() / LENGTH() - matnni katta-kichik harfga o'tkazish va uzunligini topish.",
-            "COALESCE(a, b) - birinchi NULL bo'lmagan qiymatni qaytaradi.",
-            "CASE WHEN ... THEN ... ELSE ... END - SQL so'rov ichida IF-ELSE shartini bajaradi."
+        "why": "Matnlarni katta-kichik harfga o'tkazish, NULL qiymatlarni chiroyli matn bilan almashtirish va SQL ichida IF-ELSE shartlarini bajarish uchun ishlatiladi.",
+        "desc": "SQL ichida o'rnatilgan skalyar funksiyalar va CASE WHEN konstruksiyasi natijalarni dastur kodisiz to'g'ridan-to'g'ri bazada qayta ishlash imkonini beradi.",
+        "steps": [
+            "1-qadam: Matnlar uchun UPPER(), LOWER(), LENGTH(), SUBSTR() funksiyalaridan foydalaning.",
+            "2-qadam: Bo'sh qiymatlarni almashtirish uchun COALESCE(ustun, 'Standart') yozing.",
+            "3-qadam: Shartli ustun yaratish uchun CASE WHEN shart THEN natija ELSE boshqa END tuzilmasini qo'llang."
         ],
-        "example": "SELECT nomi, CASE WHEN zaxira = 0 THEN 'Tugagan' ELSE 'Mavjud' END AS holat FROM mahsulotlar;"
+        "syntax": "SELECT UPPER(ism), COALESCE(telefon, 'Kiritilmagan'),\nCASE\n  WHEN ball >= 86 THEN 'A''lo'\n  WHEN ball >= 71 THEN 'Yaxshi'\n  ELSE 'Qoniqarli'\nEND AS baho\nFROM talabalar;",
+        "mistakes": [
+            "CASE WHEN blokining oxirida END kalit so'zini yozishni unutish.",
+            "COALESCE o'rniga oddiy + yoki taqqoslash bilan NULL ni almashtirishga urinish."
+        ],
+        "example": "SELECT UPPER(nomi) AS kurs, CASE WHEN narx > 400000 THEN 'Premium' ELSE 'Standart' END AS tarif FROM kurslar;"
+    }
+}
+
+REFERENCE_GUIDE_DATA = {
+    "1. SQL Buyruqlar Tasnifi (DDL, DML, DQL, TCL)": {
+        "badge": "Ma'lumotnoma • 1-bo'lim",
+        "title": "SQL Buyruqlar Guruhlari va Vazifalari",
+        "intro": "Barcha SQL buyruqlari bajaradigan vazifasiga ko'ra 4 ta asosiy toifaga bo'linadi.",
+        "table_headers": ["Toifa", "Buyruqlar", "Asosiy Vazifasi"],
+        "table_rows": [
+            ["DQL (So'rovlar)", "SELECT", "Jadvallardan ma'lumotlarni qidirish, filtrlash va o'qish"],
+            ["DDL (Tuzilma)", "CREATE, ALTER, DROP, TRUNCATE", "Jadval, indeks va ko'rinishlar tuzilmasini yaratish va o'zgartirish"],
+            ["DML (Ma'lumot)", "INSERT, UPDATE, DELETE", "Jadval ichidagi qatorlarni qo'shish, yangilash va o'chirish"],
+            ["TCL (Tranzaksiya)", "BEGIN, COMMIT, ROLLBACK, SAVEPOINT", "O'zgarishlarni tasdiqlash yoki boshlang'ich holatga qaytarish"]
+        ],
+        "code": "-- DQL:\nSELECT ism, maosh FROM xodimlar WHERE bolim = 'IT';\n-- DDL:\nALTER TABLE xodimlar ADD tajriba INTEGER DEFAULT 1;\n-- DML:\nUPDATE xodimlar SET tajriba = 2 WHERE id = 5;"
+    },
+    "2. SQL So'rovning Bajarilish Tartibi (Order of Execution)": {
+        "badge": "Ma'lumotnoma • 2-bo'lim",
+        "title": "SQL Engine So'rovni Qaysi Tartibda Bajaradi?",
+        "intro": "Biz kodni SELECT dan boshlab yozamiz, lekin ma'lumotlar bazasi uni quyidagi qat'iy mantiqiy tartibda qayta ishlaydi:",
+        "table_headers": ["Bosqich", "Operator", "Nima sodir bo'ladi?"],
+        "table_rows": [
+            ["1-bosqich", "FROM / JOIN", "Asosiy jadval tanlanadi va bog'langan jadvallar birlashtiriladi"],
+            ["2-bosqich", "WHERE", "Guruhlashdan oldin dastlabki qatorlar filtrlanadi"],
+            ["3-bosqich", "GROUP BY", "Qolgan qatorlar ko'rsatilgan ustun bo'yicha guruhlanadi"],
+            ["4-bosqich", "HAVING", "Guruhlangan natijalarga agregat shartlar qo'llanadi"],
+            ["5-bosqich", "SELECT", "Kerakli ustunlar hisoblanadi va taxalluslar (AS) beriladi"],
+            ["6-bosqich", "DISTINCT", "Takroriy qatorlar olib tashlanadi"],
+            ["7-bosqich", "ORDER BY", "Natijalar ASC yoki DESC tartibida saralanadi"],
+            ["8-bosqich", "LIMIT / OFFSET", "Faqat belgilangan sondagi qatorlar kesib olinadi"]
+        ],
+        "code": "SELECT bolim, COUNT(*) AS soni\nFROM xodimlar\nWHERE holat = 'Faol'\nGROUP BY bolim\nHAVING COUNT(*) >= 3\nORDER BY soni DESC\nLIMIT 5;"
+    },
+    "3. Ma'lumot Turlari (Data Types)": {
+        "badge": "Ma'lumotnoma • 3-bo'lim",
+        "title": "Jadval Ustunlari Uchun Asosiy Ma'lumot Turlari",
+        "intro": "Har bir ustun uchun to'g'ri ma'lumot turini tanlash xotirani tejaydi va hisob-kitob aniqligini ta'minlaydi.",
+        "table_headers": ["Tur Nomi", "Tavsifi", "Misol Qiymatlar"],
+        "table_rows": [
+            ["INTEGER / INT", "Butun sonlar (ID, yosh, miqdor, ball)", "1, 25, -10, 2026"],
+            ["TEXT / VARCHAR", "Matnli satrlar (ism, manzil, email)", "'Alisher', 'Toshkent'"],
+            ["REAL / DECIMAL", "O'nlik kasr sonlar (narx, foiz, vazn)", "99.95, 12500.50"],
+            ["DATE / DATETIME", "Sana va vaqt qiymatlari (ISO formatda)", "'2026-12-12', '2026-12-12 14:30:00'"],
+            ["BLOB", "Ikkilik ma'lumotlar (fayl, rasm baytlari)", "X'53514C'"]
+        ],
+        "code": "CREATE TABLE buyurtmalar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  mijoz TEXT NOT NULL,\n  summa REAL DEFAULT 0.0,\n  sana TEXT DEFAULT '2026-12-12'\n);"
+    },
+    "4. Taqqoslash va Mantiqiy Operatorlar": {
+        "badge": "Ma'lumotnoma • 4-bo'lim",
+        "title": "WHERE va HAVING Ichida Ishlatiladigan Operatorlar",
+        "intro": "Ma'lumotlarni aniq filtrlash uchun taqqoslash va maxsus qidiruv operatorlari qo'llaniladi.",
+        "table_headers": ["Operator", "Vazifasi", "Misol"],
+        "table_rows": [
+            ["= , != , <>", "Tenglik va teng emaslikni tekshirish", "WHERE lavozim != 'Stajyor'"],
+            ["BETWEEN a AND b", "a dan b gacha (chegaralar kiradi)", "WHERE yosh BETWEEN 18 AND 30"],
+            ["IN (v1, v2, ...)", "Ro'yxatdagi qiymatlardan biriga tenglik", "WHERE kurs IN (1, 2, 4)"],
+            ["LIKE 'shablon'", "Matn ichidan shablon bo'yicha qidirish (% va _)", "WHERE email LIKE '%@gmail.com'"],
+            ["IS NULL / IS NOT NULL", "Bo'sh (NULL) qiymatlarni tekshirish", "WHERE chegirma IS NOT NULL"]
+        ],
+        "code": "SELECT * FROM talabalar\nWHERE kurs IN (2, 3)\n  AND ball BETWEEN 75 AND 100\n  AND ism LIKE 'S%';"
+    },
+    "5. Agregat va Skalyar Funksiyalar Lug'ati": {
+        "badge": "Ma'lumotnoma • 5-bo'lim",
+        "title": "Eng Ko'p Ishlatiladigan SQL Funksiyalar Jadvali",
+        "intro": "Hisob-kitoblar, matnni tahrirlash va NULL qiymatlar bilan ishlash funksiyalari.",
+        "table_headers": ["Funksiya", "Turi", "Natijasi"],
+        "table_rows": [
+            ["COUNT(*) / COUNT(ustun)", "Agregat", "Qatorlar sonini (yoki NULL bo'lmaganlar sonini) qaytaradi"],
+            ["SUM(ustun) / AVG(ustun)", "Agregat", "Yig'indi va o'rtacha arifmetik qiymatni hisoblaydi"],
+            ["MIN(ustun) / MAX(ustun)", "Agregat", "Eng kichik va eng katta qiymatni topadi"],
+            ["UPPER(s) / LOWER(s)", "Matn", "Matnni BOSH HARF yoki kichik harfga o'tkazadi"],
+            ["LENGTH(s) / TRIM(s)", "Matn", "Belgilar sonini topadi va chetdagi bo'shliqlarni kesadi"],
+            ["ROUND(x, n)", "Matematik", "Sonni verguldan keyin n xonagacha yaxlitlaydi"],
+            ["COALESCE(a, b, ...)", "Yordamchi", "Birinchi NULL bo'lmagan qiymatni qaytaradi"]
+        ],
+        "code": "SELECT\n  COUNT(*) AS jami_xodim,\n  ROUND(AVG(maosh), 2) AS ortacha_maosh,\n  MIN(maosh) AS min_maosh,\n  MAX(maosh) AS max_maosh\nFROM xodimlar;"
+    },
+    "6. JOIN Turlari Qiyosiy Jadvali": {
+        "badge": "Ma'lumotnoma • 6-bo'lim",
+        "title": "Jadvallarni Bog'lash Turlari (INNER, LEFT, RIGHT, CROSS)",
+        "intro": "Ikki jadval birlashtirilganda qaysi qatorlar natijada qolishini quyidagi jadval belgilaydi.",
+        "table_headers": ["JOIN Turi", "Natijaga Qaysi Qatorlar Kiradi?"],
+        "table_rows": [
+            ["INNER JOIN", "Faqat har ikkala jadvalda ham mos keluvchi kaliti bor qatorlar"],
+            ["LEFT JOIN", "Chap jadvaldagi BARCHA qatorlar + o'ng jadvaldan moslari (yo'q bo'lsa NULL)"],
+            ["RIGHT JOIN", "O'ng jadvaldagi BARCHA qatorlar + chap jadvaldan moslari (yo'q bo'lsa NULL)"],
+            ["CROSS JOIN", "Chap jadvalning har bir qatori o'ng jadvalning har bir qatori bilan juftlanadi"]
+        ],
+        "code": "SELECT t.ism, k.nomi AS kurs_nomi\nFROM talabalar t\nLEFT JOIN kurslar k ON t.kurs_id = k.id;"
     }
 }
 
@@ -187,10 +355,13 @@ QUESTIONS_BY_TOPIC = {t: [] for t in TOPICS}
 ALL_QUESTIONS = []
 
 def clean_question_text(text: str) -> str:
-    """Savol boshidagi 1., 1), 1-, Savol 1:, #1 kabi raqamlarni tozalaydi."""
-    cleaned = text.strip()
-    cleaned = re.sub(r"^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]\s*", "", cleaned, flags=re.IGNORECASE)
-    return cleaned.strip()
+    cleaned = (text or "").strip()
+    while True:
+        new_cleaned = re.sub(r"^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]+\s*", "", cleaned, flags=re.IGNORECASE).strip()
+        if new_cleaned == cleaned:
+            break
+        cleaned = new_cleaned
+    return cleaned
 
 def load_questions():
     global QUESTIONS_BY_TOPIC, ALL_QUESTIONS
@@ -219,20 +390,44 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
-def init_rooms_db():
+def init_db():
     conn = get_db()
     cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            login TEXT NOT NULL,
+            password TEXT NOT NULL
+        );
+    """)
+    row = cur.execute("SELECT * FROM admin_settings WHERE id = 1").fetchone()
+    if not row:
+        default_login = os.environ.get("TEACHER_LOGIN", "admin")
+        default_pass = os.environ.get("TEACHER_PASSWORD", "12345")
+        cur.execute("INSERT INTO admin_settings (id, login, password) VALUES (1, ?, ?)", (default_login, default_pass))
+
     cur.execute("""
         CREATE TABLE IF NOT EXISTS game_rooms (
             room_code TEXT PRIMARY KEY,
             host_name TEXT NOT NULL,
             mode TEXT NOT NULL,
             count INTEGER NOT NULL,
-            time_per_q INTEGER NOT NULL,
+            time_mode TEXT NOT NULL DEFAULT 'per_q',
+            time_sec INTEGER NOT NULL DEFAULT 30,
             questions_json TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'active'
+            status TEXT NOT NULL DEFAULT 'waiting',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
+    # Agar eski jadvalda yangi ustunlar bo'lmasa qo'shib qo'yamiz
+    cols = [r["name"] for r in cur.execute("PRAGMA table_info(game_rooms)").fetchall()]
+    if "time_mode" not in cols:
+        cur.execute("ALTER TABLE game_rooms ADD COLUMN time_mode TEXT NOT NULL DEFAULT 'per_q'")
+    if "time_sec" not in cols:
+        cur.execute("ALTER TABLE game_rooms ADD COLUMN time_sec INTEGER NOT NULL DEFAULT 30")
+    if "created_at" not in cols:
+        cur.execute("ALTER TABLE game_rooms ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+
     cur.execute("""
         CREATE TABLE IF NOT EXISTS room_players (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -251,7 +446,7 @@ def init_rooms_db():
     conn.commit()
     conn.close()
 
-init_rooms_db()
+init_db()
 
 def get_user_tables():
     conn = get_db()
@@ -260,7 +455,7 @@ def get_user_tables():
         SELECT name FROM sqlite_master
         WHERE type='table'
           AND name NOT LIKE 'sqlite_%'
-          AND name NOT IN ('game_rooms', 'room_players')
+          AND name NOT IN ('game_rooms', 'room_players', 'admin_settings')
         ORDER BY name;
     """)
     tables = []
@@ -283,10 +478,28 @@ def api_teacher_login():
     data = request.get_json(force=True)
     login = (data.get("login") or "").strip()
     password = (data.get("password") or "").strip()
-    if login == TEACHER_LOGIN and password == TEACHER_PASSWORD:
+    conn = get_db()
+    row = conn.execute("SELECT login, password FROM admin_settings WHERE id = 1").fetchone()
+    conn.close()
+    if row and login == row["login"] and password == row["password"]:
         session["is_teacher"] = True
         return jsonify({"ok": True})
     return jsonify({"ok": False, "error": "Login yoki parol noto'g'ri!"})
+
+@app.route("/api/teacher/change_credentials", methods=["POST"])
+def api_teacher_change_credentials():
+    if not session.get("is_teacher"):
+        return jsonify({"ok": False, "error": "Avval tizimga kiring!"}), 403
+    data = request.get_json(force=True)
+    new_login = (data.get("new_login") or "").strip()
+    new_password = (data.get("new_password") or "").strip()
+    if len(new_login) < 3 or len(new_password) < 4:
+        return jsonify({"ok": False, "error": "Yangi login kamida 3 ta, parol kamida 4 ta belgidan iborat bo'lsin!"})
+    conn = get_db()
+    conn.execute("UPDATE admin_settings SET login = ?, password = ? WHERE id = 1", (new_login, new_password))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
 
 @app.route("/api/teacher/logout", methods=["POST"])
 def api_teacher_logout():
@@ -303,10 +516,13 @@ def api_create_table():
     table_name = (data.get("table_name") or "").strip()
     columns = data.get("columns") or []
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", table_name):
-        return jsonify({"ok": False, "error": "Jadval nomi faqat lotin harflari, raqamlar va '_' belgisidan iborat bo'lishi kerak (raqam bilan boshlanmasin)."})
+        return jsonify({"ok": False, "error": "Jadval nomi faqat lotin harflari, raqamlar va '_' belgisidan iborat bo'lsin (raqam bilan boshlanmasin)."})
+    if table_name.lower() in ("game_rooms", "room_players", "admin_settings"):
+        return jsonify({"ok": False, "error": "Bu nom tizim uchun band qilingan, boshqa nom tanlang."})
     if not columns:
         return jsonify({"ok": False, "error": "Kamida 1 ta ustun qo'shing!"})
     col_defs = []
+    seen_cols = set()
     for col in columns:
         cname = (col.get("name") or "").strip()
         ctype = (col.get("type") or "TEXT").strip().upper()
@@ -314,6 +530,9 @@ def api_create_table():
         ai = bool(col.get("ai"))
         if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", cname):
             return jsonify({"ok": False, "error": f"Ustun nomi noto'g'ri: '{cname}'"})
+        if cname.lower() in seen_cols:
+            return jsonify({"ok": False, "error": f"Takroriy ustun nomi: '{cname}'"})
+        seen_cols.add(cname.lower())
         if ctype not in ("INTEGER", "TEXT", "REAL", "NUMERIC", "BLOB"):
             ctype = "TEXT"
         part = f'"{cname}" {ctype}'
@@ -336,7 +555,7 @@ def api_create_table():
 def api_drop_table():
     data = request.get_json(force=True)
     t_name = (data.get("table_name") or "").strip()
-    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", t_name):
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", t_name) or t_name.lower() in ("game_rooms", "room_players", "admin_settings"):
         return jsonify({"ok": False, "error": "Noto'g'ri jadval nomi!"})
     try:
         conn = get_db()
@@ -352,7 +571,11 @@ def api_run_sql():
     data = request.get_json(force=True)
     raw_sql = (data.get("sql") or "").strip()
     if not raw_sql:
-        return jsonify({"ok": False, "error": "SQL kod kiritilmadi! Kod yozish maydoniga SQL so'rov yozing."})
+        return jsonify({"ok": False, "error": "SQL kod kiritilmadi!"})
+    lowered = raw_sql.lower()
+    if any(sys_tbl in lowered for sys_tbl in ("admin_settings", "game_rooms", "room_players")):
+        return jsonify({"ok": False, "error": "Tizim jadvallariga murojaat qilish taqiqlangan."})
+
     conn = get_db()
     cur = conn.cursor()
     statements = [s.strip() for s in raw_sql.split(";") if s.strip()]
@@ -361,7 +584,7 @@ def api_run_sql():
     affected = 0
     executed_count = 0
     try:
-        for idx, stmt in enumerate(statements, 1):
+        for stmt in statements:
             cur.execute(stmt)
             executed_count += 1
             if cur.description:
@@ -382,49 +605,169 @@ def api_run_sql():
     except Exception as e:
         conn.rollback()
         conn.close()
-        err_msg = str(e)
         return jsonify({
             "ok": False,
-            "error": f"SQL Xatolik ({executed_count + 1}-buyruqda): {err_msg}",
+            "error": f"{executed_count + 1}-buyruqda xato: {str(e)}",
             "bad_statement": statements[executed_count] if executed_count < len(statements) else raw_sql
         })
 
-def build_nine_blocks_drop_two(sql_ans: str):
-    """9 ta SQL blok tuzadi va 2 tasini olib tashlaydi (7 ta blok qoladi)."""
-    distractors = [
-        "SELECT *", "FROM jadval", "WHERE id = 1", "ORDER BY id DESC",
-        "GROUP BY id", "LIMIT 10;", "HAVING COUNT(*) > 1", "AS natija",
-        "DISTINCT", "INNER JOIN t2 ON t1.id = t2.id", "IS NOT NULL", "ASC"
+def build_typing_blanks(sql_ans: str):
+    keywords_priority = [
+        "GROUP BY", "ORDER BY", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN",
+        "INSERT INTO", "SELECT", "FROM", "WHERE", "HAVING", "LIMIT",
+        "OFFSET", "DISTINCT", "UPDATE", "SET", "DELETE", "VALUES",
+        "BETWEEN", "LIKE", "IN", "ON"
     ]
-    random.shuffle(distractors)
-    tokens = sql_ans.replace(";", " ;").split()
-    pieces = []
-    if len(tokens) >= 4:
-        k, m = divmod(len(tokens), 4)
-        start = 0
-        for i in range(4):
-            end = start + k + (1 if i < m else 0)
-            chunk = " ".join(tokens[start:end]).replace(" ;", ";").strip()
-            if chunk:
-                pieces.append(chunk)
-            start = end
+    found_matches = []
+    occupied_spans = []
+    for kw in keywords_priority:
+        for m in re.finditer(rf"\b{re.escape(kw)}\b", sql_ans, flags=re.IGNORECASE):
+            s, e = m.start(), m.end()
+            if not any(not (e <= os_ or s >= oe_) for os_, oe_ in occupied_spans):
+                found_matches.append((s, e, m.group(0)))
+                occupied_spans.append((s, e))
+    found_matches.sort(key=lambda x: x[0])
+
+    if len(found_matches) >= 2:
+        chosen = sorted(random.sample(found_matches, 2), key=lambda x: x[0])
+    elif len(found_matches) == 1:
+        chosen = found_matches
     else:
-        pieces = [sql_ans]
+        tokens = list(re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", sql_ans))
+        if len(tokens) >= 2:
+            chosen = [(m.start(), m.end(), m.group(0)) for m in sorted(random.sample(tokens, 2), key=lambda x: x.start())]
+        elif len(tokens) == 1:
+            m = tokens[0]
+            chosen = [(m.start(), m.end(), m.group(0))]
+        else:
+            return {"parts": [sql_ans], "answers": []}
 
-    nine_blocks = list(dict.fromkeys(pieces + distractors))
-    while len(nine_blocks) < 9:
-        nine_blocks.append(f"LIMIT {random.randint(2, 50)};")
-    nine_blocks = nine_blocks[:9]
+    parts = []
+    answers = []
+    last_idx = 0
+    for s, e, val in chosen:
+        parts.append(sql_ans[last_idx:s])
+        answers.append(val)
+        last_idx = e
+    parts.append(sql_ans[last_idx:])
+    return {"parts": parts, "answers": answers}
 
-    removable_indices = [i for i, b in enumerate(nine_blocks) if b not in pieces]
-    if len(removable_indices) >= 2:
-        to_remove = set(random.sample(removable_indices, 2))
-    else:
-        to_remove = set(random.sample(list(range(len(nine_blocks))), 2))
+def build_bug_fixer_item(sql_ans: str):
+    bug_replacements = [
+        ("SELECT", "SELEC"), ("FROM", "FORM"), ("WHERE", "WHER"),
+        ("GROUP BY", "GROUP"), ("ORDER BY", "ORDER"), ("VALUES", "VALUE"),
+        ("UPDATE", "UPDAT"), ("DELETE", "DELET"), ("JOIN", "JION"),
+        ("HAVING", "HAVIN"), ("DISTINCT", "DISTINC")
+    ]
+    buggy = sql_ans
+    changed = False
+    for orig, broken in bug_replacements:
+        if re.search(rf"\b{orig}\b", buggy, flags=re.IGNORECASE):
+            buggy = re.sub(rf"\b{orig}\b", broken, buggy, count=1, flags=re.IGNORECASE)
+            changed = True
+            break
+    if not changed:
+        buggy = sql_ans.rstrip(";") + " WHER id = 1;"
+    return buggy
 
-    remaining_seven = [b for i, b in enumerate(nine_blocks) if i not in to_remove]
-    random.shuffle(remaining_seven)
-    return remaining_seven
+def build_table_simulator():
+    scenarios = [
+        {
+            "table_name": "xodimlar",
+            "headers": ["id", "ism", "bolim", "maosh"],
+            "rows": [
+                [1, "Ali", "IT", 800],
+                [2, "Vali", "HR", 500],
+                [3, "Dilnoza", "IT", 950],
+                [4, "Jasur", "Savdo", 600]
+            ],
+            "query": "SELECT COUNT(*) AS natija FROM xodimlar WHERE bolim = 'IT';",
+            "answer": "2",
+            "options": ["1", "2", "3", "4"]
+        },
+        {
+            "table_name": "mahsulotlar",
+            "headers": ["id", "nomi", "narx", "soni"],
+            "rows": [
+                [1, "Noutbuk", 700, 3],
+                [2, "Sichqoncha", 20, 15],
+                [3, "Monitor", 250, 4],
+                [4, "Klaviatura", 45, 10]
+            ],
+            "query": "SELECT nomi FROM mahsulotlar ORDER BY narx DESC LIMIT 1;",
+            "answer": "Noutbuk",
+            "options": ["Noutbuk", "Monitor", "Klaviatura", "Sichqoncha"]
+        },
+        {
+            "table_name": "talabalar",
+            "headers": ["id", "ism", "ball"],
+            "rows": [
+                [1, "Aziza", 90],
+                [2, "Bobur", 60],
+                [3, "Malika", 80],
+                [4, "Sardor", 50]
+            ],
+            "query": "SELECT AVG(ball) FROM talabalar;",
+            "answer": "70",
+            "options": ["65", "70", "75", "80"]
+        },
+        {
+            "table_name": "buyurtmalar",
+            "headers": ["id", "mijoz", "summa"],
+            "rows": [
+                [1, "Olim", 120],
+                [2, "Olim", 180],
+                [3, "Zarina", 200],
+                [4, "Kamol", 90]
+            ],
+            "query": "SELECT SUM(summa) FROM buyurtmalar WHERE mijoz = 'Olim';",
+            "answer": "300",
+            "options": ["120", "180", "300", "590"]
+        },
+        {
+            "table_name": "kurslar",
+            "headers": ["id", "fan", "holat"],
+            "rows": [
+                [1, "SQL", "Faol"],
+                [2, "Python", "Faol"],
+                [3, "C++", "Yopiq"],
+                [4, "Linux", "Faol"]
+            ],
+            "query": "SELECT COUNT(*) FROM kurslar WHERE holat != 'Faol';",
+            "answer": "1",
+            "options": ["0", "1", "3", "4"]
+        }
+    ]
+    item = random.choice(scenarios)
+    opts = list(item["options"])
+    random.shuffle(opts)
+    return {
+        "table_name": item["table_name"],
+        "headers": item["headers"],
+        "rows": item["rows"],
+        "query": item["query"],
+        "answer": item["answer"],
+        "options": opts
+    }
+
+def build_match_pairs():
+    all_pairs = [
+        ("SELECT DISTINCT", "Takrorlanuvchi qiymatlarni olib tashlaydi"),
+        ("GROUP BY", "Qatorlarni umumiy qiymat bo'yicha guruhlaydi"),
+        ("HAVING", "Guruhlangan natijalarga agregat shart qo'yadi"),
+        ("ORDER BY ... DESC", "Natijalarni kamayish tartibida saralaydi"),
+        ("LEFT JOIN", "Chap jadvaldagi barcha qatorlarni saqlab bog'laydi"),
+        ("TRUNCATE TABLE", "Jadval tuzilmasini saqlab, ichini tozalaydi"),
+        ("ROLLBACK", "Tranzaksiyadagi o'zgarishlarni bekor qiladi"),
+        ("COALESCE(a, b)", "Birinchi NULL bo'lmagan qiymatni qaytaradi"),
+        ("PRIMARY KEY", "Har bir qatorni yagona identifikatsiya qiladi"),
+        ("BETWEEN a AND b", "Qiymatning berilgan oraliqda ekanini tekshiradi")
+    ]
+    chosen = random.sample(all_pairs, 4)
+    left = [{"id": i, "code": p[0]} for i, p in enumerate(chosen)]
+    right = [{"id": i, "desc": p[1]} for i, p in enumerate(chosen)]
+    random.shuffle(right)
+    return {"left": left, "right": right}
 
 def generate_question_pack(selected_topics, count):
     pool = []
@@ -444,7 +787,7 @@ def generate_question_pack(selected_topics, count):
     for q in chosen:
         sql_ans = q["sql_answer"]
         clean_q = clean_question_text(q["question"])
-        blocks_seven = build_nine_blocks_drop_two(sql_ans)
+        typing_data = build_typing_blanks(sql_ans)
 
         raw_words = [w for w in sql_ans.rstrip(";").split() if len(w) >= 2]
         target_word = random.choice(raw_words) if raw_words else sql_ans
@@ -453,27 +796,6 @@ def generate_question_pack(selected_topics, count):
         blank_opts = [target_word] + random.sample([d for d in blank_distractors if d.upper() != target_word.upper()], 3)
         random.shuffle(blank_opts)
 
-        # Bug hunter (ataylab xato qilingan SQL va xato qismi)
-        bug_replacements = [
-            ("SELECT", "SELEC"), ("FROM", "FORM"), ("WHERE", "WHER"),
-            ("GROUP BY", "GROUP"), ("ORDER BY", "ORDER"), ("VALUES", "VALUE"),
-            ("UPDATE", "UPDAT"), ("DELETE", "DELET"), ("JOIN", "JION")
-        ]
-        buggy_sql = sql_ans
-        bug_part = "Sintaksis xatosi"
-        for orig, broken in bug_replacements:
-            if re.search(rf"\b{orig}\b", buggy_sql, flags=re.IGNORECASE):
-                buggy_sql = re.sub(rf"\b{orig}\b", broken, buggy_sql, count=1, flags=re.IGNORECASE)
-                bug_part = f"'{broken}' (to'g'risi: {orig})"
-                break
-        if buggy_sql == sql_ans:
-            buggy_sql = sql_ans.rstrip(";") + " WHER id = 1;"
-            bug_part = "'WHER' (to'g'risi: WHERE)"
-        bug_distractors = ["Jadval nomi", "Ustun tipi", "Nuqta-vergul (;)", "Qavslar tartibi", "Alias nomi"]
-        bug_opts = [bug_part] + random.sample(bug_distractors, 3)
-        random.shuffle(bug_opts)
-
-        # True/False blitz
         is_true_stmt = random.choice([True, False])
         shown_tf_sql = sql_ans if is_true_stmt else q["options"][(q["correct"] + 1) % 4]
 
@@ -483,13 +805,14 @@ def generate_question_pack(selected_topics, count):
             "options": q["options"],
             "correct": q["correct"],
             "sql_answer": sql_ans,
-            "blocks_seven": blocks_seven,
+            "typing_parts": typing_data["parts"],
+            "typing_answers": typing_data["answers"],
             "blanked_sql": blanked_sql,
             "blank_answer": target_word,
             "blank_options": blank_opts,
-            "buggy_sql": buggy_sql,
-            "bug_answer": bug_part,
-            "bug_options": bug_opts,
+            "buggy_sql": build_bug_fixer_item(sql_ans),
+            "sim": build_table_simulator(),
+            "match": build_match_pairs(),
             "tf_sql": shown_tf_sql,
             "tf_is_true": is_true_stmt
         })
@@ -510,7 +833,7 @@ def api_questions():
 @app.route("/api/add_question", methods=["POST"])
 def api_add_question():
     if not session.get("is_teacher"):
-        return jsonify({"ok": False, "error": "Ruxsat yo'q! Avval o'qituvchi login va paroli bilan kiring."}), 403
+        return jsonify({"ok": False, "error": "Ruxsat yo'q! Avval Kirish bo'limidan login va parol bilan kiring."}), 403
 
     data = request.get_json(force=True)
     topic = data.get("topic") if data.get("topic") in TOPICS else TOPICS[0]
@@ -538,15 +861,13 @@ def gen_room_code():
 
 @app.route("/api/room/create", methods=["POST"])
 def api_room_create():
-    if not session.get("is_teacher"):
-        return jsonify({"ok": False, "error": "Xona ochish uchun avval o'qituvchi login-paroli bilan kiring!"}), 403
-
     data = request.get_json(force=True)
-    host_name = (data.get("host_name") or "O'qituvchi").strip()[:30] or "O'qituvchi"
-    mode = data.get("mode") or "blocks_9_2"
+    host_name = (data.get("host_name") or "Xona Egasi").strip()[:30] or "Xona Egasi"
+    mode = data.get("mode") or "fill_typing"
     selected_topics = data.get("topics") or TOPICS
     count = max(1, min(100, int(data.get("count", 10))))
-    time_per_q = max(5, min(300, int(data.get("time_per_q", 20))))
+    time_mode = data.get("time_mode") if data.get("time_mode") in ("per_q", "total") else "per_q"
+    time_sec = max(5, min(7200, int(data.get("time_sec", 30))))
 
     questions_pack = generate_question_pack(selected_topics, count)
     if not questions_pack:
@@ -559,8 +880,8 @@ def api_room_create():
         code = gen_room_code()
 
     cur.execute(
-        "INSERT INTO game_rooms (room_code, host_name, mode, count, time_per_q, questions_json, status) VALUES (?, ?, ?, ?, ?, ?, 'active')",
-        (code, host_name, mode, count, time_per_q, json.dumps(questions_pack, ensure_ascii=False))
+        "INSERT INTO game_rooms (room_code, host_name, mode, count, time_per_q, time_mode, time_sec, questions_json, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting')",
+        (code, host_name, mode, count, time_sec, time_mode, time_sec, json.dumps(questions_pack, ensure_ascii=False))
     )
     conn.commit()
     conn.close()
@@ -570,13 +891,23 @@ def api_room_create():
         "host_name": host_name,
         "mode": mode,
         "count": count,
-        "time_per_q": time_per_q
+        "time_mode": time_mode,
+        "time_sec": time_sec,
+        "status": "waiting"
     })
+
+@app.route("/api/room/start", methods=["POST"])
+def api_room_start():
+    data = request.get_json(force=True)
+    code = (data.get("room_code") or "").strip().upper()
+    conn = get_db()
+    conn.execute("UPDATE game_rooms SET status = 'active' WHERE room_code = ?", (code,))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
 
 @app.route("/api/room/close", methods=["POST"])
 def api_room_close():
-    if not session.get("is_teacher"):
-        return jsonify({"ok": False}), 403
     data = request.get_json(force=True)
     code = (data.get("room_code") or "").strip().upper()
     conn = get_db()
@@ -599,9 +930,9 @@ def api_room_join():
     if not room:
         conn.close()
         return jsonify({"ok": False, "error": "Bunday xona kodi topilmadi!"})
-    if room["status"] != "active":
+    if room["status"] == "closed":
         conn.close()
-        return jsonify({"ok": False, "error": "Bu xona o'qituvchi tomonidan yakunlangan!"})
+        return jsonify({"ok": False, "error": "Bu xona yakunlangan!"})
 
     existing = cur.execute("SELECT * FROM room_players WHERE room_code = ? AND player_name = ?", (code, player_name)).fetchone()
     if not existing:
@@ -617,9 +948,11 @@ def api_room_join():
         "ok": True,
         "room_code": code,
         "player_name": player_name,
+        "status": room["status"],
         "mode": room["mode"],
         "count": room["count"],
-        "time_per_q": room["time_per_q"],
+        "time_mode": room["time_mode"],
+        "time_sec": room["time_sec"],
         "questions": questions_pack
     })
 
@@ -715,9 +1048,27 @@ def api_room_stats(room_code):
         "room_code": code,
         "status": room["status"],
         "mode": room["mode"],
+        "time_mode": room["time_mode"],
+        "time_sec": room["time_sec"],
         "total_questions": room["count"],
         "players_count": len(leaderboard),
         "leaderboard": leaderboard
+    })
+
+@app.route("/api/rooms/history", methods=["GET"])
+def api_rooms_history():
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT r.room_code, r.mode, r.count, r.time_mode, r.time_sec, r.status, r.created_at,
+               (SELECT COUNT(*) FROM room_players p WHERE p.room_code = r.room_code) AS players_count
+        FROM game_rooms r
+        ORDER BY r.created_at DESC
+        LIMIT 30
+    """).fetchall()
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "rooms": [dict(r) for r in rows]
     })
 
 HTML_TEMPLATE = '''<!DOCTYPE html>
@@ -725,7 +1076,7 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MySQL Master Studio - Real-Time SQL Platforma</title>
+<title>MySQL Master Studio</title>
 <style>
   :root {
     --bg-main: #060b19;
@@ -768,8 +1119,10 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .topic-item { text-align: left; background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-main); padding: 12px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: 0.2s; }
   .topic-item:hover { border-color: var(--primary); }
   .topic-item.active { background: linear-gradient(135deg, rgba(37,99,235,0.25), rgba(14,165,233,0.15)); border-color: #38bdf8; color: #38bdf8; }
-  .code-box { background: #050914; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; font-family: 'Fira Code', Consolas, monospace; font-size: 13.5px; color: #38bdf8; overflow-x: auto; white-space: pre-wrap; margin: 12px 0; line-height: 1.55; }
-  .bullet-list { padding-left: 20px; color: #cbd5e1; line-height: 1.7; font-size: 14px; margin: 10px 0; }
+  .code-box { background: #050914; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; font-family: 'Fira Code', Consolas, monospace; font-size: 13.5px; color: #38bdf8; overflow-x: auto; white-space: pre-wrap; margin: 10px 0; line-height: 1.55; }
+  .bullet-list { padding-left: 20px; color: #cbd5e1; line-height: 1.7; font-size: 14px; margin: 8px 0; }
+  .info-callout { background: rgba(59, 130, 246, 0.1); border-left: 3px solid #3b82f6; padding: 12px 14px; border-radius: 8px; margin: 10px 0; font-size: 14px; color: #e2e8f0; line-height: 1.6; }
+  .warn-callout { background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b; padding: 12px 14px; border-radius: 8px; margin: 10px 0; font-size: 13.5px; color: #fde68a; line-height: 1.6; }
 
   .ide-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
   textarea.sql-editor { width: 100%; min-height: 200px; background: #050914; color: #38bdf8; border: 1px solid var(--border); border-radius: 14px; padding: 16px; font-family: 'Fira Code', Consolas, monospace; font-size: 14.5px; line-height: 1.6; resize: vertical; outline: none; }
@@ -796,7 +1149,6 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   table.res-table td { padding: 10px 14px; border-bottom: 1px solid rgba(30,45,82,0.6); color: #e2e8f0; }
   table.res-table tr:hover td { background: rgba(59,130,246,0.06); }
 
-  /* Chiroyli stikerli va medalli o'rin nishonlari */
   .rank-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 13px; letter-spacing: 0.2px; }
   .rank-gold { background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(234, 179, 8, 0.12)); border: 1.5px solid #facc15; color: #fde047; box-shadow: 0 0 14px rgba(250, 204, 21, 0.25); }
   .rank-silver { background: linear-gradient(135deg, rgba(226, 232, 240, 0.22), rgba(148, 163, 184, 0.12)); border: 1.5px solid #cbd5e1; color: #f1f5f9; box-shadow: 0 0 12px rgba(203, 213, 225, 0.2); }
@@ -827,14 +1179,33 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .opt-btn:hover { border-color: #38bdf8; background: #182649; transform: translateY(-1px); }
   .opt-btn.correct { background: rgba(16, 185, 129, 0.2) !important; border-color: #10b981 !important; color: #6ee7b7 !important; }
   .opt-btn.wrong { background: rgba(239, 68, 68, 0.2) !important; border-color: #ef4444 !important; color: #fca5a5 !important; }
+  .opt-btn.selected-ans { background: rgba(59, 130, 246, 0.25) !important; border-color: #3b82f6 !important; color: #93c5fd !important; }
 
-  .drop-zone { min-height: 64px; border: 2px dashed #334155; background: #070d1d; border-radius: 14px; padding: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
   .blocks-pool { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
   .sql-chip { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1.5px solid #38bdf8; color: #e0f2fe; padding: 11px 16px; border-radius: 11px; font-family: 'Fira Code', Consolas, monospace; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; user-select: none; }
   .sql-chip:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(56,189,248,0.25); }
   .sql-chip.selected { background: #2563eb; border-color: #60a5fa; color: #fff; }
 
-  .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .typing-sentence-box { background: #050914; border: 1.5px solid #1e3a8a; border-radius: 14px; padding: 18px; font-family: 'Fira Code', Consolas, monospace; font-size: 16px; line-height: 2.2; color: #e2e8f0; margin: 12px 0; }
+  .blank-keyboard-input { display: inline-block; width: 155px; background: #0f172a; border: 2px solid #38bdf8; color: #fde047; font-family: 'Fira Code', Consolas, monospace; font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 8px; text-align: center; outline: none; margin: 0 4px; text-transform: uppercase; }
+  .blank-keyboard-input:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.25); }
+
+  /* Juftliklarni moslashtirish */
+  .match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  .match-col { display: flex; flex-direction: column; gap: 10px; }
+  .match-item { background: var(--bg-panel); border: 1.5px solid var(--border); padding: 13px 15px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: 0.2s; }
+  .match-item:hover { border-color: #38bdf8; }
+  .match-item.active-pick { border-color: #fbbf24; background: rgba(245, 158, 11, 0.18); color: #fde047; }
+  .match-item.matched-ok { border-color: #10b981; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; cursor: default; }
+  .match-item.matched-err { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); }
+
+  /* Umumiy vaqt navigatori */
+  .q-nav-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .q-nav-dot { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-panel); color: #cbd5e1; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .q-nav-dot.current { border-color: #38bdf8; background: #2563eb; color: #fff; }
+  .q-nav-dot.answered { border-color: #10b981; background: rgba(16,185,129,0.2); color: #6ee7b7; }
+
+  .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
   .game-card { background: linear-gradient(160deg, #101b36, #0b1224); border: 1px solid var(--border); border-radius: 16px; padding: 20px; transition: 0.25s; display: flex; flex-direction: column; justify-content: space-between; }
   .game-card:hover { border-color: #38bdf8; transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,0.4); }
   .game-icon { font-size: 30px; margin-bottom: 10px; }
@@ -852,7 +1223,7 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
     .topic-menu { max-height: 240px; }
   }
   @media (max-width: 640px) {
-    .config-grid, .options-grid { grid-template-columns: 1fr; }
+    .config-grid, .options-grid, .match-grid { grid-template-columns: 1fr; }
     .topbar { padding: 12px; }
     .nav-btn { padding: 8px 11px; font-size: 12.5px; }
     .q-text { font-size: 16px; }
@@ -867,59 +1238,62 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
       <div class="logo-badge">SQL</div>
       <div>
         <h1>MySQL Master Studio</h1>
-        <span id="dbCounter">{{ total_questions }} ta Savol | 12 Mavzu | 9 O'yin & Real-Time</span>
+        <span>SQL O'quv, Amaliyot va Jonli Musobaqa Platformasi</span>
       </div>
     </div>
     <nav class="nav-tabs">
-      <button class="nav-btn active" onclick="switchTab('darslar', this)">📚 Darslar (0-Pro)</button>
+      <button class="nav-btn active" onclick="switchTab('darslar', this)">📚 0 dan Pro gacha</button>
       <button class="nav-btn" onclick="switchTab('qollanma', this)">📖 To'liq Qo'llanma</button>
-      <button class="nav-btn" onclick="switchTab('ide', this)">💻 SQL IDE</button>
-      <button class="nav-btn" onclick="switchTab('testlar', this)">📝 Blokli Testlar</button>
-      <button class="nav-btn" onclick="switchTab('oyinlar', this)">🎮 O'yinlar & Xona</button>
-      <button class="nav-btn" onclick="switchTab('qoshish', this)">🔐 O'qituvchi / Savol</button>
+      <button class="nav-btn" onclick="switchTab('ide', this)">💻 SQL Maydoni</button>
+      <button class="nav-btn" onclick="switchTab('testlar', this)">📝 Testlar</button>
+      <button class="nav-btn" onclick="switchTab('oyinlar', this)">🎮 O'yinlar & Jonli Xona</button>
+      <button class="nav-btn" onclick="switchTab('qoshish', this)">🔐 Kirish</button>
     </nav>
   </header>
 
+  <!-- 0 DAN PRO GACHA (CHUQUR AMALIY DARSLIK) -->
   <section id="sec-darslar" class="section active">
     <div class="split-layout">
       <div class="card">
-        <div class="card-title">📚 Bosqichma-bosqich Darslar</div>
-        <div class="card-sub">Mavzuni tanlang va o'rganing</div>
+        <div class="card-title">📚 0 dan Pro gacha</div>
+        <div class="card-sub">Bosqichma-bosqich amaliy SQL kursi</div>
         <div class="topic-menu" id="darslarMenu"></div>
       </div>
       <div class="card" id="darslarContent"></div>
     </div>
   </section>
 
+  <!-- TO'LIQ QO'LLANMA (MA'LUMOTNOMA & JADVALLAR) -->
   <section id="sec-qollanma" class="section">
     <div class="split-layout">
       <div class="card">
-        <div class="card-title">📖 SQL To'liq Qo'llanma</div>
-        <div class="card-sub">Har bir bo'limni bosib to'liq ma'lumot oling</div>
+        <div class="card-title">📖 To'liq Qo'llanma</div>
+        <div class="card-sub">SQL operatorlar, turlar va funksiyalar lug'ati</div>
         <div class="topic-menu" id="qollanmaMenu"></div>
       </div>
       <div class="card" id="qollanmaContent"></div>
     </div>
   </section>
 
+  <!-- SQL MAYDONI -->
   <section id="sec-ide" class="section">
     <div class="ide-grid">
       <div class="card">
-        <div class="card-title">💻 SQL Kod Yozish Oynasi</div>
-        <div class="card-sub">O'zingiz yaratgan jadvallar ustida xohlagancha SQL kod yozib sinab ko'ring</div>
+        <div class="card-title">💻 SQL Kod Oynasi</div>
+        <div class="card-sub">Jadvallaringiz ustida SQL so'rovlar yozib natijasini darhol ko'ring</div>
         <textarea id="sqlEditor" class="sql-editor" placeholder="Masalan:
-INSERT INTO talabalar (ism, yosh) VALUES ('Ali', 20);
+INSERT INTO talabalar (ism, ball) VALUES ('Ali', 90);
 SELECT * FROM talabalar;"></textarea>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-          <button class="btn btn-success" onclick="runSQL()">▶ Kodni Bajarish (Run SQL)</button>
+          <button class="btn btn-success" onclick="runSQL()">▶ Kodni Bajarish</button>
           <button class="btn btn-secondary" onclick="document.getElementById('sqlEditor').value=''; document.getElementById('sqlOutput').innerHTML='';">🧹 Tozalash</button>
         </div>
         <div id="sqlOutput"></div>
       </div>
 
       <div class="card">
-        <div class="card-title">🛠️ Jadval Yaratish (Table Builder)</div>
-        <div class="card-sub">Jadval nomi, ustun va tipini tanlab o'z jadvalingizni yarating</div>
+        <div class="card-title">🛠️ Jadval Yaratish</div>
+        <div class="card-sub">Jadval nomi va ustunlarini belgilab yangi jadval oching</div>
         <div style="margin-bottom:10px;">
           <input type="text" id="newTableName" class="input-field" placeholder="Jadval nomi (masalan: talabalar)">
         </div>
@@ -931,35 +1305,36 @@ SELECT * FROM talabalar;"></textarea>
         <div id="builderMsg"></div>
 
         <hr style="border-color: var(--border); margin: 16px 0;">
-        <div class="card-title" style="font-size:16px;">🗂️ Sizning Jadvallaringiz</div>
+        <div class="card-title" style="font-size:16px;">🗂️ Mavjud Jadvallar</div>
         <div id="userTablesList" style="margin-top:10px; max-height:340px; overflow-y:auto;"></div>
       </div>
     </div>
   </section>
 
+  <!-- TESTLAR -->
   <section id="sec-testlar" class="section">
     <div id="testSetupCard" class="card">
-      <div class="card-title">📝 Shaxsiy Test Konstruktori</div>
-      <div class="card-sub">Mavzularni, savollar sonini (1-100) va 1 ta savol uchun ajratiladigan vaqtni tanlang</div>
+      <div class="card-title">📝 Test Tuzish</div>
+      <div class="card-sub">Mavzular, savollar soni va vaqt rejimini tanlang</div>
       <div class="config-grid">
         <div>
           <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">Savollar soni (1 dan 100 gacha):</label>
           <input type="number" id="testCount" class="input-field" min="1" max="100" value="15">
         </div>
         <div>
-          <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">1 ta savol uchun vaqt (soniyada):</label>
-          <select id="testTimePerQ" class="select-field">
-            <option value="10">10 soniya (Tezkor)</option>
-            <option value="15">15 soniya</option>
-            <option value="20" selected>20 soniya</option>
-            <option value="30">30 soniya</option>
-            <option value="45">45 soniya</option>
-            <option value="60">60 soniya (1 daqiqa)</option>
+          <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">Vaqt rejimi:</label>
+          <select id="testTimePreset" class="select-field" onchange="onTestTimePresetChange()">
+            <option value="per_q:30" selected>Har 1 ta savol uchun — 30 soniya</option>
+            <option value="per_q:15">Har 1 ta savol uchun — 15 soniya</option>
+            <option value="per_q:60">Har 1 ta savol uchun — 60 soniya</option>
+            <option value="total:300">Umumiy vaqt — 5 daqiqa (barcha savollar uchun)</option>
+            <option value="total:600">Umumiy vaqt — 10 daqiqa (barcha savollar uchun)</option>
+            <option value="total:900">Umumiy vaqt — 15 daqiqa (barcha savollar uchun)</option>
           </select>
         </div>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
-        <span style="font-size:13.5px; font-weight:600;">Qaysi mavzulardan test tushsin?</span>
+        <span style="font-size:13.5px; font-weight:600;">Mavzularni tanlang:</span>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px;" onclick="toggleAllCheckboxes('testTopicChk', true)">Barchasi</button>
           <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px;" onclick="toggleAllCheckboxes('testTopicChk', false)">Tozalash</button>
@@ -970,24 +1345,31 @@ SELECT * FROM talabalar;"></textarea>
     </div>
 
     <div id="testActiveCard" class="card" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
-          <span id="testProgressText" style="font-weight:700; color:#38bdf8; font-size:15px;">Jarayon</span>
+          <span id="testProgressText" style="font-weight:700; color:#38bdf8; font-size:15px;">Savol</span>
           <div style="height:6px; width:220px; background:#1e293b; border-radius:6px; margin-top:6px; overflow:hidden;">
             <div id="testProgressBar" style="height:100%; width:10%; background:#3b82f6; transition:0.3s;"></div>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:12px;">
-          <div id="testTimer" class="timer-pill">00:20</div>
+          <div id="testTimer" class="timer-pill">00:30</div>
           <button class="btn btn-danger" onclick="finishBlockTest()">Yakunlash</button>
         </div>
       </div>
 
+      <!-- Umumiy vaqt rejimi uchun savollar navigatori -->
+      <div id="testTotalNav" class="q-nav-pills" style="display:none;"></div>
+
       <div class="question-box">
         <div id="testQTopic" class="q-topic-tag">Mavzu</div>
-        <div id="testQText" class="q-text">Savol matni</div>
+        <div id="testQText" class="q-text">Savol</div>
         <div id="testOptions" class="options-grid"></div>
         <div id="testFeedback" style="margin-top:14px;"></div>
+        <div id="testTotalControls" style="display:none; justify-content:space-between; margin-top:16px;">
+          <button class="btn btn-secondary" onclick="navigateTotalTest(-1)">← Oldingi</button>
+          <button class="btn btn-primary" onclick="navigateTotalTest(1)">Keyingi →</button>
+        </div>
       </div>
     </div>
 
@@ -998,85 +1380,121 @@ SELECT * FROM talabalar;"></textarea>
     </div>
   </section>
 
+  <!-- O'YINLAR & JONLI XONA (ASOSIY OYNADA XONA OCHISH VA KIRISH) -->
   <section id="sec-oyinlar" class="section">
     <div class="room-bar">
       <div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <strong style="font-size:16px; color:#38bdf8;">🌐 Talabalar Uchun Real-Time Xonaga Kirish</strong>
-          <span class="live-badge"><span class="live-dot"></span> JONLI REYTING</span>
+          <strong style="font-size:16px; color:#38bdf8;">🌐 Jonli Musobaqa Xonasi</strong>
+          <span class="live-badge"><span class="live-dot"></span> REAL-TIME</span>
         </div>
         <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">
-          O'qituvchi bergan xona kodi va ism-familiyangizni kiriting. O'qituvchi xona ochish uchun <b>"🔐 O'qituvchi / Savol"</b> bo'limidan foydalanadi.
+          Xona kodini kiritib ishtirokchi sifatida qo'shiling yoki pastdagi o'yinlardan birini tanlab <b>Yangi Xona Oching</b>.
         </div>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <input type="text" id="roomPlayerName" class="input-field" style="width:190px;" placeholder="Ism-familiyangiz...">
-        <input type="text" id="joinRoomCodeInput" class="input-field" style="width:135px; text-transform:uppercase;" placeholder="XONA KODI">
+        <input type="text" id="roomPlayerName" class="input-field" style="width:185px;" placeholder="Ism-familiyangiz...">
+        <input type="text" id="joinRoomCodeInput" class="input-field" style="width:130px; text-transform:uppercase;" placeholder="XONA KODI">
         <button class="btn btn-success" onclick="joinExistingRoom()">🚪 Xonaga Kirish</button>
+        <button class="btn btn-secondary" onclick="openHistoryModal()">📜 Saqlangan Statistikalar</button>
       </div>
     </div>
 
+    <!-- Xona ochgan odam uchun boshqaruv va jonli jadval paneli -->
+    <div id="mainRoomMonitor" class="card" style="display:none; margin-bottom:18px; border-color:#2563eb;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+        <div>
+          <span style="font-size:12.5px; color:#94a3b8;">Xona kodi (ishtirokchilarga bering):</span>
+          <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
+            <span id="mainRoomCodeText" style="font-size:28px; font-weight:900; color:#fbbf24; letter-spacing:3px;">------</span>
+            <span id="mainRoomStatusBadge" class="live-badge"><span class="live-dot"></span> KUTILMOQDA</span>
+          </div>
+          <div id="mainRoomMetaText" style="font-size:13px; color:#cbd5e1; margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="startMainRoomBtn" class="btn btn-success" onclick="startMainRoom()">▶ O'yinni Boshlash</button>
+          <button class="btn btn-primary" onclick="joinMyOwnMainRoom()">🎮 O'zim Ham Qo'shilish</button>
+          <button class="btn btn-danger" onclick="closeMainRoom()">⛔ Yakunlash</button>
+        </div>
+      </div>
+      <div id="mainRoomStatsTable"></div>
+    </div>
+
+    <!-- Talaba kutilayotgan xona (Lobby) ekrani -->
+    <div id="waitingLobbyCard" class="card" style="display:none; text-align:center; padding:34px 20px; margin-bottom:18px; border-color:#3b82f6;">
+      <div style="font-size:40px; margin-bottom:10px;">⏳</div>
+      <h2 style="font-size:22px; color:#38bdf8; margin-bottom:8px;">Xonaga muvaffaqiyatli kirdingiz!</h2>
+      <p style="color:#cbd5e1; font-size:15px; margin-bottom:14px;">
+        Xona egasi <b>"O'yinni Boshlash"</b> tugmasini bosishi kutilmoqda. Boshlanganda o'yin avtomatik ochiladi.
+      </p>
+      <div id="lobbyPlayersList" style="max-width:520px; margin:0 auto 18px; color:#fde047; font-weight:600;"></div>
+      <button class="btn btn-secondary" onclick="leaveWaitingLobby()">← Chiqish</button>
+    </div>
+
     <div id="gamesHub">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
-        <h2 style="font-size:18px; color:#fff;">🎮 9 Ta Interaktiv SQL O'yin (Yakka mashq yoki O'qituvchi xonasi uchun)</h2>
+      <div style="margin-bottom:14px;">
+        <h2 style="font-size:18px; color:#fff;">🎮 Interaktiv SQL O'yinlar</h2>
       </div>
       <div class="games-grid" id="gamesCardsGrid"></div>
     </div>
 
     <div id="activeGameArena" class="card" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <button class="btn btn-secondary" onclick="exitGame()">← O'yinlarga Qaytish</button>
         <div style="text-align:center;">
           <h3 id="gameActiveTitle" style="font-size:18px; color:#38bdf8;">O'yin</h3>
           <span id="gameActiveProgress" style="font-size:13px; color:#fbbf24;"></span>
         </div>
-        <div id="gameTimer" class="timer-pill">00:15</div>
+        <div id="gameTimer" class="timer-pill">00:30</div>
       </div>
+
+      <!-- Umumiy vaqt rejimi uchun navigator -->
+      <div id="gameTotalNav" class="q-nav-pills" style="display:none;"></div>
 
       <div class="question-box">
         <div id="gameQTopic" class="q-topic-tag">Mavzu</div>
         <div id="gameQText" class="q-text">Topshiriq</div>
         <div id="gameDynamicBody" style="margin-top:16px;"></div>
         <div id="gameFeedback" style="margin-top:14px;"></div>
+        <div id="gameTotalControls" style="display:none; justify-content:space-between; margin-top:16px;">
+          <button class="btn btn-secondary" onclick="navigateTotalGame(-1)">← Oldingi</button>
+          <button class="btn btn-success" onclick="finishTotalGameEarly()">✅ Barchasini Yakunlash</button>
+          <button class="btn btn-primary" onclick="navigateTotalGame(1)">Keyingi →</button>
+        </div>
       </div>
     </div>
   </section>
 
+  <!-- KIRISH (FAQAT TEST/SAVOL QO'SHISH VA LOGIN-PAROL O'ZGARTIRISH) -->
   <section id="sec-qoshish" class="section">
-    <div id="teacherLoginCard" class="card" style="max-width:460px; margin:20px auto;">
-      <div class="card-title">🔐 O'qituvchi Tizimga Kirishi</div>
-      <div class="card-sub">Savol qo'shish va Real-Time xona ochib talabalar statistikasini kuzatish uchun login va parolni kiriting</div>
+    <div id="teacherLoginCard" class="card" style="max-width:440px; margin:20px auto;">
+      <div class="card-title">🔐 Tizimga Kirish</div>
+      <div class="card-sub">Bazaga yangi savollar qo'shish uchun login va parolni kiriting</div>
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <input type="text" id="teacherLoginInput" class="input-field" placeholder="Login (standart: admin)">
-        <input type="password" id="teacherPassInput" class="input-field" placeholder="Parol (standart: 12345)">
+        <input type="text" id="teacherLoginInput" class="input-field" placeholder="Login">
+        <input type="password" id="teacherPassInput" class="input-field" placeholder="Parol">
         <button class="btn btn-primary" onclick="teacherLogin()">🔓 Kirish</button>
         <div id="teacherLoginMsg"></div>
       </div>
     </div>
 
-    <div id="teacherDashboard" style="display:none;">
+    <div id="teacherDashboard" style="display:none; max-width:920px; margin:0 auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:22px;">👨‍🏫</span>
-          <div>
-            <h2 style="font-size:19px; color:#38bdf8;">O'qituvchi Boshqaruv Paneli</h2>
-            <span style="font-size:12.5px; color:var(--text-muted);">9 ta o'yindan xona ochish, jonli reytingni kuzatish va bazaga savol qo'shish</span>
-          </div>
-        </div>
+        <h2 style="font-size:19px; color:#38bdf8;">➕ Bazaga Savol Qo'shish</h2>
         <button class="btn btn-danger" onclick="teacherLogout()">🚪 Chiqish</button>
       </div>
 
-      <div class="split-layout">
+      <div class="split-layout" style="grid-template-columns: 1.35fr 1fr;">
         <div class="card">
-          <div class="card-title">➕ Bazaga Yangi Savol Qo'shish</div>
-          <div class="card-sub">Faqat o'qituvchi ruxsati bilan ishlaydi</div>
+          <div class="card-title">📝 Yangi Savol Kiritish</div>
+          <div class="card-sub">Qo'shilgan savol darhol test va o'yinlar bazasiga tushadi</div>
           <div style="display:flex; flex-direction:column; gap:11px;">
             <select id="addTopic" class="select-field"></select>
-            <input type="text" id="addQText" class="input-field" placeholder="Savol matnini kiriting (raqamsiz)...">
-            <input type="text" id="addOptA" class="input-field" placeholder="A variant (SQL kod)">
-            <input type="text" id="addOptB" class="input-field" placeholder="B variant (SQL kod)">
-            <input type="text" id="addOptC" class="input-field" placeholder="C variant (SQL kod)">
-            <input type="text" id="addOptD" class="input-field" placeholder="D variant (SQL kod)">
+            <input type="text" id="addQText" class="input-field" placeholder="Savol matnini kiriting...">
+            <input type="text" id="addOptA" class="input-field" placeholder="A variant">
+            <input type="text" id="addOptB" class="input-field" placeholder="B variant">
+            <input type="text" id="addOptC" class="input-field" placeholder="C variant">
+            <input type="text" id="addOptD" class="input-field" placeholder="D variant">
             <select id="addCorrect" class="select-field">
               <option value="0">To'g'ri javob: A variant</option>
               <option value="1">To'g'ri javob: B variant</option>
@@ -1089,50 +1507,13 @@ SELECT * FROM talabalar;"></textarea>
         </div>
 
         <div class="card">
-          <div class="card-title">🌐 9 Ta O'yindan Real-Time Xona Ochish</div>
-          <div class="card-sub">O'yin turini, savollar sonini va vaqtni tanlang — xona kodi avtomatik yaratiladi</div>
-
-          <div class="config-grid">
-            <div>
-              <label style="font-size:12.5px; color:var(--text-muted); display:block; margin-bottom:5px;">O'yin turini tanlang (9 tadan biri):</label>
-              <select id="teacherGameModeSelect" class="select-field"></select>
-            </div>
-            <div>
-              <label style="font-size:12.5px; color:var(--text-muted); display:block; margin-bottom:5px;">Savollar soni (1-100) va Vaqt (soniya):</label>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                <input type="number" id="teacherRoomCount" class="input-field" min="1" max="100" value="10" title="Savollar soni">
-                <input type="number" id="teacherRoomTime" class="input-field" min="5" max="300" value="20" title="1 savol uchun soniya">
-              </div>
-            </div>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-size:13px; font-weight:600;">Mavzularni tanlang:</span>
-            <div style="display:flex; gap:6px;">
-              <button class="btn btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="toggleAllCheckboxes('teacherTopicChk', true)">Barchasi</button>
-              <button class="btn btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="toggleAllCheckboxes('teacherTopicChk', false)">Tozalash</button>
-            </div>
-          </div>
-          <div class="topics-checkbox-grid" id="teacherTopicsGrid" style="max-height:170px; overflow-y:auto; margin-bottom:14px;"></div>
-
-          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-            <button class="btn btn-success" onclick="createTeacherRoom()">🚀 Yangi Xona Ochish</button>
-            <button id="closeTeacherRoomBtn" class="btn btn-danger" style="display:none;" onclick="closeTeacherRoom()">⛔ Xonani Yakunlash</button>
-          </div>
-
-          <div id="teacherRoomBanner" style="display:none; margin-top:16px; background:#091022; border:1.5px solid #2563eb; border-radius:14px; padding:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-              <div>
-                <span style="font-size:12.5px; color:#94a3b8;">Talabalar kirishi uchun XONA KODI:</span>
-                <div id="teacherRoomCodeDisplay" style="font-size:28px; font-weight:900; color:#fbbf24; letter-spacing:3px;">------</div>
-              </div>
-              <div style="text-align:right;">
-                <span class="live-badge"><span class="live-dot"></span> REAL-TIME STATISTIKA</span>
-                <div id="teacherRoomSummary" style="font-size:12.5px; color:#cbd5e1; margin-top:6px;"></div>
-              </div>
-            </div>
-
-            <div id="teacherStatsTableWrap"></div>
+          <div class="card-title">🔑 Login va Parolni O'zgartirish</div>
+          <div class="card-sub">Yangi login va parol bazada doimiy saqlanadi</div>
+          <div style="display:flex; flex-direction:column; gap:11px;">
+            <input type="text" id="newAdminLogin" class="input-field" placeholder="Yangi login">
+            <input type="password" id="newAdminPass" class="input-field" placeholder="Yangi parol">
+            <button class="btn btn-warning" onclick="changeAdminCredentials()">🔄 Yangilash</button>
+            <div id="credChangeMsg"></div>
           </div>
         </div>
       </div>
@@ -1140,10 +1521,11 @@ SELECT * FROM talabalar;"></textarea>
   </section>
 </div>
 
+<!-- O'yin va Xona Sozlamalari Modali -->
 <div id="gameSetupModal" class="modal-backdrop">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h2 id="modalGameTitle" style="font-size:20px; color:#38bdf8;">⚙️ Yakka Mashq Sozlamalari</h2>
+      <h2 id="modalGameTitle" style="font-size:20px; color:#38bdf8;">⚙️ Sozlamalar</h2>
       <button class="btn btn-secondary" style="padding:6px 12px;" onclick="closeGameSetup()">✕</button>
     </div>
     <div class="config-grid">
@@ -1152,8 +1534,15 @@ SELECT * FROM talabalar;"></textarea>
         <input type="number" id="gameCountInput" class="input-field" min="1" max="100" value="10">
       </div>
       <div>
-        <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">1 ta savol uchun vaqt (soniya):</label>
-        <input type="number" id="gameTimeInput" class="input-field" min="5" max="300" value="20">
+        <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">Vaqt rejimi:</label>
+        <select id="gameTimePreset" class="select-field">
+          <option value="per_q:30" selected>Har 1 ta savol uchun — 30 soniya</option>
+          <option value="per_q:15">Har 1 ta savol uchun — 15 soniya</option>
+          <option value="per_q:60">Har 1 ta savol uchun — 60 soniya</option>
+          <option value="total:300">Umumiy vaqt — 5 daqiqa</option>
+          <option value="total:600">Umumiy vaqt — 10 daqiqa</option>
+          <option value="total:900">Umumiy vaqt — 15 daqiqa</option>
+        </select>
       </div>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
@@ -1164,26 +1553,40 @@ SELECT * FROM talabalar;"></textarea>
       </div>
     </div>
     <div class="topics-checkbox-grid" id="gameTopicsGrid"></div>
-    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:20px;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:20px;">
       <button class="btn btn-secondary" onclick="closeGameSetup()">Bekor qilish</button>
-      <button class="btn btn-primary" onclick="launchSoloGame()">▶ Boshlash</button>
+      <button class="btn btn-primary" onclick="launchGameFromModal(false)">▶ Yakka Boshlash</button>
+      <button class="btn btn-success" onclick="launchGameFromModal(true)">🌐 Jonli Xona Ochish</button>
     </div>
   </div>
 </div>
 
+<!-- Batafsil tahlil modali -->
 <div id="playerDetailModal" class="modal-backdrop">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h3 id="detailModalTitle" style="font-size:18px; color:#38bdf8;">Talaba natijalari</h3>
+      <h3 id="detailModalTitle" style="font-size:18px; color:#38bdf8;">Natijalar tahlili</h3>
       <button class="btn btn-secondary" style="padding:5px 11px;" onclick="document.getElementById('playerDetailModal').classList.remove('open')">✕</button>
     </div>
     <div id="detailModalBody"></div>
   </div>
 </div>
 
+<!-- Saqlangan statistikalar modali -->
+<div id="historyModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="font-size:18px; color:#38bdf8;">📜 Saqlangan Xonalar va Statistikalar</h3>
+      <button class="btn btn-secondary" style="padding:5px 11px;" onclick="document.getElementById('historyModal').classList.remove('open')">✕</button>
+    </div>
+    <div id="historyModalBody"></div>
+  </div>
+</div>
+
 <script>
 const TOPICS = {{ topics | tojson }};
 const LESSONS = {{ lessons | tojson }};
+const REF_GUIDE = {{ ref_guide | tojson }};
 const GAME_MODES = {{ game_modes | tojson }};
 
 function formatRankBadge(rank) {
@@ -1203,7 +1606,13 @@ function formatDuration(sec) {
 }
 
 function stripQuestionNumber(qText) {
-  return (qText || '').replace(/^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]\s*/i, '').trim();
+  let t = (qText || '').trim();
+  while (true) {
+    const nt = t.replace(/^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]+\s*/i, '').trim();
+    if (nt === t) break;
+    t = nt;
+  }
+  return t;
 }
 
 function switchTab(tabId, btn) {
@@ -1220,13 +1629,10 @@ function initMenus() {
   const qMenu = document.getElementById('qollanmaMenu');
   const testGrid = document.getElementById('testTopicsGrid');
   const gameGrid = document.getElementById('gameTopicsGrid');
-  const teacherGrid = document.getElementById('teacherTopicsGrid');
   const addSel = document.getElementById('addTopic');
-  const teacherModeSel = document.getElementById('teacherGameModeSelect');
   const gamesCardsGrid = document.getElementById('gamesCardsGrid');
 
-  GAME_MODES.forEach((gm, idx) => {
-    teacherModeSel.innerHTML += `<option value="${gm.id}">${gm.icon} ${gm.title}</option>`;
+  GAME_MODES.forEach((gm) => {
     gamesCardsGrid.innerHTML += `
       <div class="game-card">
         <div>
@@ -1234,7 +1640,7 @@ function initMenus() {
           <div class="card-title">${gm.title}</div>
           <div class="card-sub">${gm.desc}</div>
         </div>
-        <button class="btn btn-primary" onclick="openGameSetup('${gm.id}')">⚙️ Yakka Mashq</button>
+        <button class="btn btn-primary" onclick="openGameSetup('${gm.id}')">⚙️ Boshlash / Xona Ochish</button>
       </div>
     `;
   });
@@ -1243,48 +1649,73 @@ function initMenus() {
     const b1 = document.createElement('button');
     b1.className = 'topic-item' + (idx === 0 ? ' active' : '');
     b1.textContent = t;
-    b1.onclick = () => selectLesson('darslar', t, b1);
+    b1.onclick = () => {
+      document.querySelectorAll('#darslarMenu .topic-item').forEach(el => el.classList.remove('active'));
+      b1.classList.add('active');
+      renderZeroToProLesson(t);
+    };
     dMenu.appendChild(b1);
-
-    const b2 = document.createElement('button');
-    b2.className = 'topic-item' + (idx === 0 ? ' active' : '');
-    b2.textContent = t;
-    b2.onclick = () => selectLesson('qollanma', t, b2);
-    qMenu.appendChild(b2);
 
     testGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="testTopicChk" value="${t}" checked><span>${t}</span></label>`;
     gameGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="gameTopicChk" value="${t}" checked><span>${t}</span></label>`;
-    teacherGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="teacherTopicChk" value="${t}" checked><span>${t}</span></label>`;
     addSel.innerHTML += `<option value="${t}">${t}</option>`;
   });
 
-  renderLessonContent('darslarContent', TOPICS[0], false);
-  renderLessonContent('qollanmaContent', TOPICS[0], true);
+  const refKeys = Object.keys(REF_GUIDE);
+  refKeys.forEach((rk, idx) => {
+    const b2 = document.createElement('button');
+    b2.className = 'topic-item' + (idx === 0 ? ' active' : '');
+    b2.textContent = rk;
+    b2.onclick = () => {
+      document.querySelectorAll('#qollanmaMenu .topic-item').forEach(el => el.classList.remove('active'));
+      b2.classList.add('active');
+      renderReferenceSection(rk);
+    };
+    qMenu.appendChild(b2);
+  });
+
+  renderZeroToProLesson(TOPICS[0]);
+  renderReferenceSection(refKeys[0]);
 }
 
-function selectLesson(sectionType, topic, btn) {
-  const menuId = sectionType === 'darslar' ? 'darslarMenu' : 'qollanmaMenu';
-  const contentId = sectionType === 'darslar' ? 'darslarContent' : 'qollanmaContent';
-  document.querySelectorAll('#' + menuId + ' .topic-item').forEach(el => el.classList.remove('active'));
-  btn.classList.add('active');
-  renderLessonContent(contentId, topic, sectionType === 'qollanma');
-}
-
-function renderLessonContent(containerId, topic, isFullGuide) {
+function renderZeroToProLesson(topic) {
   const data = LESSONS[topic];
   if (!data) return;
-  const pts = data.points.map(p => `<li>${p}</li>`).join('');
-  document.getElementById(containerId).innerHTML = `
-    <div class="q-topic-tag">${isFullGuide ? "To'liq Qo'llanma Bo'limi" : "Interaktiv Dars"}</div>
+  const stepsHtml = data.steps.map(s => `<li>${s}</li>`).join('');
+  const mistakesHtml = data.mistakes.map(m => `<li>${m}</li>`).join('');
+  document.getElementById('darslarContent').innerHTML = `
+    <div class="q-topic-tag">0 dan Pro gacha • Amaliy Dars</div>
     <h2 style="font-size:22px; margin-bottom:10px; color:#fff;">${data.title}</h2>
-    <p style="color:#cbd5e1; line-height:1.65; font-size:14.5px; margin-bottom:14px;">${data.desc}</p>
-    <h4 style="color:#38bdf8; margin-top:14px;">📌 Asosiy Sintaksis:</h4>
+    <div class="info-callout"><strong>🎯 Nima uchun kerak?</strong><br>${data.why}</div>
+    <p style="color:#cbd5e1; line-height:1.7; font-size:14.5px; margin:12px 0;">${data.desc}</p>
+    <h4 style="color:#38bdf8; margin-top:14px;">🪜 Qadam-baqadam qo'llash tartibi:</h4>
+    <ul class="bullet-list">${stepsHtml}</ul>
+    <h4 style="color:#38bdf8; margin-top:14px;">📌 Sintaksis va Namunalar:</h4>
     <div class="code-box">${data.syntax}</div>
-    <h4 style="color:#38bdf8; margin-top:14px;">💡 Muhim Qoidalar va Tushuntirishlar:</h4>
-    <ul class="bullet-list">${pts}</ul>
-    <h4 style="color:#10b981; margin-top:14px;">✅ Amaliy Misol (SQL IDE da sinab ko'ring):</h4>
+    <div class="warn-callout"><strong>⚠️ Ko'p uchraydigan xatolar:</strong><ul class="bullet-list" style="margin-top:4px;">${mistakesHtml}</ul></div>
+    <h4 style="color:#10b981; margin-top:14px;">✅ Amaliy Mashq:</h4>
     <div class="code-box" style="color:#6ee7b7;">${data.example}</div>
-    <button class="btn btn-primary" style="margin-top:10px;" onclick="tryInIDE(\`${data.example.replace(/`/g, '')}\`)">💻 SQL IDE da Ochish</button>
+    <button class="btn btn-primary" style="margin-top:10px;" onclick="tryInIDE(\`${data.example.replace(/`/g, '')}\`)">💻 SQL Maydonida Sinash</button>
+  `;
+}
+
+function renderReferenceSection(key) {
+  const item = REF_GUIDE[key];
+  if (!item) return;
+  const ths = item.table_headers.map(h => `<th>${h}</th>`).join('');
+  const trs = item.table_rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  document.getElementById('qollanmaContent').innerHTML = `
+    <div class="q-topic-tag">${item.badge}</div>
+    <h2 style="font-size:22px; margin-bottom:10px; color:#fff;">${item.title}</h2>
+    <p style="color:#cbd5e1; line-height:1.65; font-size:14.5px; margin-bottom:14px;">${item.intro}</p>
+    <div class="table-wrap">
+      <table class="res-table">
+        <thead><tr>${ths}</tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>
+    <h4 style="color:#38bdf8; margin-top:16px;">💻 Qo'llanilish namunasi:</h4>
+    <div class="code-box">${item.code}</div>
   `;
 }
 
@@ -1294,16 +1725,17 @@ function tryInIDE(sql) {
   switchTab('ide', ideBtn);
 }
 
+/* ================= SQL MAYDONI & JADVAL YARATISH ================= */
 function addColumnRow(defaultName = '', defaultType = 'TEXT', isPk = false) {
   const container = document.getElementById('columnsContainer');
   const row = document.createElement('div');
   row.className = 'col-builder-row';
   row.innerHTML = `
-    <input type="text" class="input-field col-name" placeholder="Ustun nomi (masalan: ism)" value="${defaultName}">
+    <input type="text" class="input-field col-name" placeholder="Ustun nomi" value="${defaultName}">
     <select class="select-field col-type">
-      <option value="INTEGER" ${defaultType === 'INTEGER' ? 'selected' : ''}>INTEGER (Son)</option>
-      <option value="TEXT" ${defaultType === 'TEXT' ? 'selected' : ''}>TEXT (Matn)</option>
-      <option value="REAL" ${defaultType === 'REAL' ? 'selected' : ''}>REAL (Kasr)</option>
+      <option value="INTEGER" ${defaultType === 'INTEGER' ? 'selected' : ''}>INTEGER</option>
+      <option value="TEXT" ${defaultType === 'TEXT' ? 'selected' : ''}>TEXT</option>
+      <option value="REAL" ${defaultType === 'REAL' ? 'selected' : ''}>REAL</option>
       <option value="NUMERIC" ${defaultType === 'NUMERIC' ? 'selected' : ''}>NUMERIC</option>
     </select>
     <label style="font-size:12px; display:flex; align-items:center; gap:4px; white-space:nowrap;">
@@ -1335,7 +1767,7 @@ async function createCustomTable() {
   if (!data.ok) {
     msg.innerHTML = `<div class="error-banner"><strong>❌ Xatolik:</strong>${data.error}</div>`;
   } else {
-    msg.innerHTML = `<div class="success-banner">✅ <b>${tableName}</b> jadvali muvaffaqiyatli yaratildi!</div>`;
+    msg.innerHTML = `<div class="success-banner">✅ <b>${tableName}</b> jadvali yaratildi!</div>`;
     document.getElementById('newTableName').value = '';
     renderUserTables(data.tables);
   }
@@ -1396,7 +1828,7 @@ async function runSQL() {
   if (!data.ok) {
     out.innerHTML = `
       <div class="error-banner">
-        <strong>❌ Xatolik aniqlandi:</strong>
+        <strong>❌ Xatolik:</strong>
         <div>${data.error}</div>
         ${data.bad_statement ? `<div style="margin-top:6px; font-family:monospace; background:rgba(0,0,0,0.35); padding:8px; border-radius:8px; color:#fecaca;">${data.bad_statement}</div>` : ''}
       </div>
@@ -1408,13 +1840,13 @@ async function runSQL() {
     const ths = data.headers.map(h => `<th>${h}</th>`).join('');
     const trs = data.rows.length
       ? data.rows.map(r => `<tr>${r.map(v => `<td>${v === null ? '<i style="color:#64748b">NULL</i>' : v}</td>`).join('')}</tr>`).join('')
-      : `<tr><td colspan="${data.headers.length}" style="text-align:center; color:#94a3b8;">Jadval bo'sh (0 ta qator topildi)</td></tr>`;
+      : `<tr><td colspan="${data.headers.length}" style="text-align:center; color:#94a3b8;">0 ta qator topildi</td></tr>`;
     out.innerHTML = `
       <div class="success-banner">✅ Natija: <b>${data.rows.length} ta qator</b> chiqarildi</div>
       <div class="table-wrap"><table class="res-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>
     `;
   } else {
-    out.innerHTML = `<div class="success-banner">✅ So'rov muvaffaqiyatli bajarildi! (${data.executed} ta buyruq, ${data.affected} ta qatorga ta'sir qildi)</div>`;
+    out.innerHTML = `<div class="success-banner">✅ Bajarildi! (${data.executed} ta buyruq, ${data.affected} ta qatorga ta'sir qildi)</div>`;
   }
 }
 
@@ -1422,21 +1854,25 @@ function toggleAllCheckboxes(cls, state) {
   document.querySelectorAll('.' + cls).forEach(cb => cb.checked = state);
 }
 
-/* ================= BLOKLI TESTLAR ================= */
+/* ================= TESTLAR (HAR 1 SAVOL YOKI UMUMIY VAQT REJIMI) ================= */
 let testQuestions = [];
 let testIdx = 0;
 let testCorrectCount = 0;
-let testTimePerQ = 20;
-let testRemaining = 20;
+let testTimeMode = 'per_q';
+let testTimeSec = 30;
+let testRemaining = 30;
 let testInterval = null;
 let testLocked = false;
+let testUserAnswers = {}; // Umumiy vaqt rejimi uchun { idx: chosenOption }
 
 async function startBlockTest() {
   const topics = Array.from(document.querySelectorAll('.testTopicChk:checked')).map(c => c.value);
-  let count = parseInt(document.getElementById('testCount').value) || 10;
-  count = Math.max(1, Math.min(100, count));
+  let count = Math.max(1, Math.min(100, parseInt(document.getElementById('testCount').value) || 15));
   document.getElementById('testCount').value = count;
-  testTimePerQ = parseInt(document.getElementById('testTimePerQ').value) || 20;
+
+  const preset = document.getElementById('testTimePreset').value.split(':');
+  testTimeMode = preset[0];
+  testTimeSec = parseInt(preset[1]) || 30;
 
   const res = await fetch('/api/questions', {
     method: 'POST',
@@ -1447,45 +1883,103 @@ async function startBlockTest() {
   testQuestions = data.questions;
   testIdx = 0;
   testCorrectCount = 0;
+  testUserAnswers = {};
 
   document.getElementById('testSetupCard').style.display = 'none';
   document.getElementById('testResultCard').style.display = 'none';
   document.getElementById('testActiveCard').style.display = 'block';
+
+  clearInterval(testInterval);
+  if (testTimeMode === 'total') {
+    document.getElementById('testTotalNav').style.display = 'flex';
+    document.getElementById('testTotalControls').style.display = 'flex';
+    testRemaining = testTimeSec;
+    updateTimerDisplay('testTimer', testRemaining);
+    testInterval = setInterval(() => {
+      testRemaining--;
+      updateTimerDisplay('testTimer', testRemaining);
+      if (testRemaining <= 0) {
+        clearInterval(testInterval);
+        finishBlockTest();
+      }
+    }, 1000);
+  } else {
+    document.getElementById('testTotalNav').style.display = 'none';
+    document.getElementById('testTotalControls').style.display = 'none';
+  }
   renderTestQuestion();
 }
 
+function renderTestTotalNav() {
+  const nav = document.getElementById('testTotalNav');
+  nav.innerHTML = testQuestions.map((_, i) => {
+    const isCurr = i === testIdx ? 'current' : '';
+    const isAns = testUserAnswers[i] !== undefined ? 'answered' : '';
+    return `<button class="q-nav-dot ${isCurr} ${isAns}" onclick="jumpToTotalTest(${i})">${i + 1}</button>`;
+  }).join('');
+}
+
+function jumpToTotalTest(i) {
+  testIdx = i;
+  renderTestQuestion();
+}
+
+function navigateTotalTest(delta) {
+  const next = testIdx + delta;
+  if (next >= 0 && next < testQuestions.length) {
+    testIdx = next;
+    renderTestQuestion();
+  }
+}
+
 function renderTestQuestion() {
-  clearInterval(testInterval);
+  if (testTimeMode === 'per_q') {
+    clearInterval(testInterval);
+  }
   if (testIdx >= testQuestions.length) {
     finishBlockTest();
     return;
   }
   testLocked = false;
   const q = testQuestions[testIdx];
-  document.getElementById('testProgressText').textContent = `Jarayon: ${testIdx + 1} / ${testQuestions.length}`;
+  document.getElementById('testProgressText').textContent = `Savol: ${testIdx + 1} / ${testQuestions.length}`;
   document.getElementById('testProgressBar').style.width = `${((testIdx + 1) / testQuestions.length) * 100}%`;
   document.getElementById('testQTopic').textContent = q.topic;
   document.getElementById('testQText').textContent = stripQuestionNumber(q.question);
   document.getElementById('testFeedback').innerHTML = '';
 
   const letters = ['A', 'B', 'C', 'D'];
-  document.getElementById('testOptions').innerHTML = q.options.map((opt, i) => `
-    <button class="opt-btn" onclick="answerTestOption(${i}, this)"><b>${letters[i]})</b> ${opt}</button>
-  `).join('');
+  document.getElementById('testOptions').innerHTML = q.options.map((opt, i) => {
+    const selClass = (testTimeMode === 'total' && testUserAnswers[testIdx] === i) ? 'selected-ans' : '';
+    return `<button class="opt-btn ${selClass}" onclick="answerTestOption(${i}, this)"><b>${letters[i]})</b> ${opt}</button>`;
+  }).join('');
 
-  testRemaining = testTimePerQ;
-  updateTimerDisplay('testTimer', testRemaining);
-  testInterval = setInterval(() => {
-    testRemaining--;
+  if (testTimeMode === 'total') {
+    renderTestTotalNav();
+  } else {
+    testRemaining = testTimeSec;
     updateTimerDisplay('testTimer', testRemaining);
-    if (testRemaining <= 0) {
-      clearInterval(testInterval);
-      handleTestTimeout();
-    }
-  }, 1000);
+    testInterval = setInterval(() => {
+      testRemaining--;
+      updateTimerDisplay('testTimer', testRemaining);
+      if (testRemaining <= 0) {
+        clearInterval(testInterval);
+        handleTestTimeout();
+      }
+    }, 1000);
+  }
 }
 
 function answerTestOption(chosenIdx, btn) {
+  if (testTimeMode === 'total') {
+    // Umumiy vaqtda avtomatik keyingi savolga o'tib ketmaydi, belgilab qo'yadi
+    testUserAnswers[testIdx] = chosenIdx;
+    document.querySelectorAll('#testOptions .opt-btn').forEach(b => b.classList.remove('selected-ans'));
+    btn.classList.add('selected-ans');
+    renderTestTotalNav();
+    return;
+  }
+
   if (testLocked) return;
   testLocked = true;
   clearInterval(testInterval);
@@ -1500,21 +1994,27 @@ function answerTestOption(chosenIdx, btn) {
     btn.classList.add('wrong');
     document.getElementById('testFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri javob: <code>${q.options[q.correct]}</code></div>`;
   }
-  setTimeout(() => { testIdx++; renderTestQuestion(); }, 1100);
+  setTimeout(() => { testIdx++; renderTestQuestion(); }, 1000);
 }
 
 function handleTestTimeout() {
-  if (testLocked) return;
+  if (testLocked || testTimeMode === 'total') return;
   testLocked = true;
   const q = testQuestions[testIdx];
   const btns = document.querySelectorAll('#testOptions .opt-btn');
   if (btns[q.correct]) btns[q.correct].classList.add('correct');
   document.getElementById('testFeedback').innerHTML = `<div class="error-banner"><strong>⏰ Vaqt tugadi!</strong>To'g'ri javob: <code>${q.options[q.correct]}</code></div>`;
-  setTimeout(() => { testIdx++; renderTestQuestion(); }, 1500);
+  setTimeout(() => { testIdx++; renderTestQuestion(); }, 1300);
 }
 
 function finishBlockTest() {
   clearInterval(testInterval);
+  if (testTimeMode === 'total') {
+    testCorrectCount = 0;
+    testQuestions.forEach((q, idx) => {
+      if (testUserAnswers[idx] === q.correct) testCorrectCount++;
+    });
+  }
   document.getElementById('testActiveCard').style.display = 'none';
   document.getElementById('testResultCard').style.display = 'block';
   const pct = testQuestions.length ? Math.round((testCorrectCount / testQuestions.length) * 100) : 0;
@@ -1526,136 +2026,49 @@ function resetBlockTest() {
   document.getElementById('testSetupCard').style.display = 'block';
 }
 
-/* ================= O'QITUVCHI LOGIN VA XONA STATISTIKASI ================= */
-let activeTeacherRoomCode = null;
-let teacherStatsTimer = null;
+/* ================= REYTING JADVALI VA TARIX ================= */
 let latestLeaderboardCache = [];
 
-async function checkTeacherAuth() {
-  const res = await fetch('/api/teacher/status');
-  const data = await res.json();
-  if (data.authenticated) {
-    document.getElementById('teacherLoginCard').style.display = 'none';
-    document.getElementById('teacherDashboard').style.display = 'block';
-  } else {
-    document.getElementById('teacherLoginCard').style.display = 'block';
-    document.getElementById('teacherDashboard').style.display = 'none';
+function renderLeaderboardHTML(data, roomCode) {
+  latestLeaderboardCache = data.leaderboard || [];
+  if (!latestLeaderboardCache.length) {
+    return `<div style="color:#94a3b8; font-size:13px; padding:10px;">Ishtirokchilar <b>${roomCode}</b> kodi orqali kirishi kutilmoqda...</div>`;
   }
-}
+  const rowsHtml = latestLeaderboardCache.map((p, idx) => `
+    <tr>
+      <td>${formatRankBadge(p.rank)}</td>
+      <td><b>${p.player_name}</b></td>
+      <td><b>${Math.min(p.current_q, data.total_questions)} / ${data.total_questions}</b></td>
+      <td style="color:#6ee7b7; font-weight:700;">✅ ${p.correct_count}</td>
+      <td style="color:#fca5a5; font-weight:700;">❌ ${p.wrong_count}</td>
+      <td style="color:#fbbf24; font-weight:700;">⏱️ ${formatDuration(p.total_time_sec)}</td>
+      <td style="color:#38bdf8; font-weight:800;">${p.score} ball</td>
+      <td>
+        ${p.finished ? '<span style="color:#10b981; font-weight:600;">Yakunladi</span>' : '<span style="color:#38bdf8;">Jarayonda...</span>'}
+        <button class="btn btn-secondary" style="padding:4px 8px; font-size:11.5px; margin-left:6px;" onclick="showPlayerDetails(${idx})">Tahlil</button>
+      </td>
+    </tr>
+  `).join('');
 
-async function teacherLogin() {
-  const login = document.getElementById('teacherLoginInput').value;
-  const password = document.getElementById('teacherPassInput').value;
-  const res = await fetch('/api/teacher/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ login, password })
-  });
-  const data = await res.json();
-  if (!data.ok) {
-    document.getElementById('teacherLoginMsg').innerHTML = `<div class="error-banner">${data.error}</div>`;
-  } else {
-    document.getElementById('teacherLoginMsg').innerHTML = '';
-    checkTeacherAuth();
-  }
-}
-
-async function teacherLogout() {
-  await fetch('/api/teacher/logout', { method: 'POST' });
-  clearInterval(teacherStatsTimer);
-  checkTeacherAuth();
-}
-
-async function createTeacherRoom() {
-  const mode = document.getElementById('teacherGameModeSelect').value;
-  const count = Math.max(1, Math.min(100, parseInt(document.getElementById('teacherRoomCount').value) || 10));
-  const time_per_q = Math.max(5, Math.min(300, parseInt(document.getElementById('teacherRoomTime').value) || 20));
-  const topics = Array.from(document.querySelectorAll('.teacherTopicChk:checked')).map(c => c.value);
-
-  const res = await fetch('/api/room/create', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode, count, time_per_q, topics })
-  });
-  const data = await res.json();
-  if (!data.ok) {
-    alert(data.error || "Xona ochishda xatolik");
-    return;
-  }
-  activeTeacherRoomCode = data.room_code;
-  document.getElementById('teacherRoomBanner').style.display = 'block';
-  document.getElementById('closeTeacherRoomBtn').style.display = 'inline-flex';
-  document.getElementById('teacherRoomCodeDisplay').textContent = activeTeacherRoomCode;
-
-  clearInterval(teacherStatsTimer);
-  pollTeacherRoomStats();
-  teacherStatsTimer = setInterval(pollTeacherRoomStats, 1500);
-}
-
-async function closeTeacherRoom() {
-  if (!activeTeacherRoomCode) return;
-  await fetch('/api/room/close', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room_code: activeTeacherRoomCode })
-  });
-  document.getElementById('closeTeacherRoomBtn').style.display = 'none';
-  pollTeacherRoomStats();
-}
-
-async function pollTeacherRoomStats() {
-  if (!activeTeacherRoomCode) return;
-  try {
-    const res = await fetch(`/api/room/stats/${activeTeacherRoomCode}`);
-    const data = await res.json();
-    if (!data.ok) return;
-    latestLeaderboardCache = data.leaderboard || [];
-    const modeInfo = GAME_MODES.find(m => m.id === data.mode);
-    document.getElementById('teacherRoomSummary').innerHTML =
-      `O'yin: <b>${modeInfo ? modeInfo.title : data.mode}</b> | Ishtirokchilar: <b>${data.players_count} ta</b> | Holat: <b>${data.status === 'active' ? 'Faol 🟢' : 'Yakunlangan 🔴'}</b>`;
-
-    if (!latestLeaderboardCache.length) {
-      document.getElementById('teacherStatsTableWrap').innerHTML =
-        `<div style="color:#94a3b8; font-size:13px; padding:10px;">Talabalar <b>${activeTeacherRoomCode}</b> kodi orqali kirishi kutilmoqda...</div>`;
-      return;
-    }
-
-    const rowsHtml = latestLeaderboardCache.map((p, idx) => `
-      <tr>
-        <td>${formatRankBadge(p.rank)}</td>
-        <td><b>${p.player_name}</b></td>
-        <td><b>${Math.min(p.current_q, data.total_questions)} / ${data.total_questions}</b></td>
-        <td style="color:#6ee7b7; font-weight:700;">✅ ${p.correct_count}</td>
-        <td style="color:#fca5a5; font-weight:700;">❌ ${p.wrong_count}</td>
-        <td style="color:#fbbf24; font-weight:700;">⏱️ ${formatDuration(p.total_time_sec)}</td>
-        <td style="color:#38bdf8; font-weight:800;">${p.score} ball</td>
-        <td>
-          ${p.finished ? '<span style="color:#10b981; font-weight:600;">Yakunladi</span>' : '<span style="color:#38bdf8;">Ishlamoqda...</span>'}
-          <button class="btn btn-secondary" style="padding:4px 8px; font-size:11.5px; margin-left:6px;" onclick="showPlayerDetails(${idx})">Tahlil</button>
-        </td>
-      </tr>
-    `).join('');
-
-    document.getElementById('teacherStatsTableWrap').innerHTML = `
-      <div class="table-wrap" style="margin-top:0;">
-        <table class="res-table">
-          <thead>
-            <tr>
-              <th>O'rin</th>
-              <th>Talaba</th>
-              <th>Ishladi</th>
-              <th>To'g'ri</th>
-              <th>Noto'g'ri</th>
-              <th>Sarflangan vaqt</th>
-              <th>Ball</th>
-              <th>Holat</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </div>
-    `;
-  } catch (e) {}
+  return `
+    <div class="table-wrap" style="margin-top:0;">
+      <table class="res-table">
+        <thead>
+          <tr>
+            <th>O'rin</th>
+            <th>Ishtirokchi</th>
+            <th>Ishladi</th>
+            <th>To'g'ri</th>
+            <th>Noto'g'ri</th>
+            <th>Sarflangan vaqt</th>
+            <th>Ball</th>
+            <th>Holat</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
 }
 
 function showPlayerDetails(idx) {
@@ -1669,7 +2082,7 @@ function showPlayerDetails(idx) {
       <div style="background:#091022; border:1px solid ${d.is_correct ? '#10b981' : '#ef4444'}; border-radius:10px; padding:10px 12px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
           <span style="color:${d.is_correct ? '#6ee7b7' : '#fca5a5'}; font-weight:700;">${d.is_correct ? "✅ To'g'ri" : "❌ Noto'g'ri"}</span>
-          <span style="color:#fbbf24;">⏱️ ${d.spent_sec} soniya sarfladi</span>
+          <span style="color:#fbbf24;">⏱️ ${d.spent_sec} soniya</span>
         </div>
         <div style="font-size:13.5px; color:#f1f5f9;">${stripQuestionNumber(d.question)}</div>
       </div>
@@ -1678,20 +2091,131 @@ function showPlayerDetails(idx) {
   document.getElementById('playerDetailModal').classList.add('open');
 }
 
-/* ================= TALABA VA YAKKA O'YIN MANTIQI (9 O'YIN) ================= */
-let currentGameMode = 'blocks_9_2';
+async function openHistoryModal() {
+  const res = await fetch('/api/rooms/history');
+  const data = await res.json();
+  const body = document.getElementById('historyModalBody');
+  if (!data.rooms || !data.rooms.length) {
+    body.innerHTML = `<p style="color:#94a3b8;">Hali xonalar yaratilmagan.</p>`;
+  } else {
+    body.innerHTML = data.rooms.map(r => {
+      const mInfo = GAME_MODES.find(m => m.id === r.mode);
+      return `
+        <div style="background:#091022; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong style="color:#fbbf24; font-size:16px; letter-spacing:1.5px;">${r.room_code}</strong>
+            <span style="margin-left:8px; color:#38bdf8; font-weight:600;">${mInfo ? mInfo.title : r.mode}</span>
+            <div style="font-size:12.5px; color:#94a3b8; margin-top:4px;">
+              Savollar: ${r.count} ta | Ishtirokchilar: ${r.players_count} ta | Holat: ${r.status === 'active' ? 'Faol' : r.status === 'waiting' ? 'Kutilmoqda' : 'Yakunlangan'}
+            </div>
+          </div>
+          <button class="btn btn-primary" style="padding:7px 12px; font-size:12.5px;" onclick="loadSavedRoomMonitor('${r.room_code}')">📊 Statistikani Ko'rish</button>
+        </div>
+      `;
+    }).join('');
+  }
+  document.getElementById('historyModal').classList.add('open');
+}
+
+function loadSavedRoomMonitor(code) {
+  document.getElementById('historyModal').classList.remove('open');
+  activeMainRoomCode = code;
+  document.getElementById('mainRoomMonitor').style.display = 'block';
+  document.getElementById('mainRoomCodeText').textContent = code;
+  clearInterval(mainRoomStatsTimer);
+  pollMainRoomStats();
+  mainRoomStatsTimer = setInterval(pollMainRoomStats, 2000);
+}
+
+/* ================= ASOSIY OYNADA JONLI XONA & KUTISH ZALI ================= */
+let activeMainRoomCode = null;
+let mainRoomStatsTimer = null;
+let lobbyPollTimer = null;
+let pendingJoinData = null;
+
+async function startMainRoom() {
+  if (!activeMainRoomCode) return;
+  await fetch('/api/room/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room_code: activeMainRoomCode })
+  });
+  document.getElementById('startMainRoomBtn').style.display = 'none';
+  pollMainRoomStats();
+}
+
+async function pollMainRoomStats() {
+  if (!activeMainRoomCode) return;
+  try {
+    const res = await fetch(`/api/room/stats/${activeMainRoomCode}`);
+    const data = await res.json();
+    if (!data.ok) return;
+    const modeInfo = GAME_MODES.find(m => m.id === data.mode);
+    const badge = document.getElementById('mainRoomStatusBadge');
+    const startBtn = document.getElementById('startMainRoomBtn');
+    if (data.status === 'waiting') {
+      badge.innerHTML = `<span class="live-dot"></span> KUTILMOQDA (BOSHLANMAGAN)`;
+      startBtn.style.display = 'inline-flex';
+    } else if (data.status === 'active') {
+      badge.innerHTML = `<span class="live-dot"></span> O'YIN DAVOM ETMOQDA`;
+      startBtn.style.display = 'none';
+    } else {
+      badge.innerHTML = `YOPILGAN`;
+      startBtn.style.display = 'none';
+    }
+    const timeLabel = data.time_mode === 'total' ? `Umumiy ${formatDuration(data.time_sec)}` : `Har savolga ${data.time_sec}s`;
+    document.getElementById('mainRoomMetaText').innerHTML =
+      `O'yin: <b>${modeInfo ? modeInfo.title : data.mode}</b> | Vaqt: <b>${timeLabel}</b> | Qatnashchilar: <b>${data.players_count} ta</b>`;
+    document.getElementById('mainRoomStatsTable').innerHTML = renderLeaderboardHTML(data, activeMainRoomCode);
+  } catch (e) {}
+}
+
+async function closeMainRoom() {
+  if (!activeMainRoomCode) return;
+  await fetch('/api/room/close', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room_code: activeMainRoomCode })
+  });
+  clearInterval(mainRoomStatsTimer);
+  pollMainRoomStats();
+}
+
+function joinMyOwnMainRoom() {
+  if (!activeMainRoomCode) return;
+  document.getElementById('joinRoomCodeInput').value = activeMainRoomCode;
+  if (!document.getElementById('roomPlayerName').value.trim()) {
+    document.getElementById('roomPlayerName').value = "Xona Egasi";
+  }
+  joinExistingRoom();
+}
+
+function leaveWaitingLobby() {
+  clearInterval(lobbyPollTimer);
+  pendingJoinData = null;
+  document.getElementById('waitingLobbyCard').style.display = 'none';
+  document.getElementById('gamesHub').style.display = 'block';
+}
+
+/* ================= 6 TA O'YIN MANTIQI ================= */
+let currentGameMode = 'fill_typing';
 let gameQuestions = [];
 let gameIdx = 0;
 let gameCorrect = 0;
 let gameWrong = 0;
 let gameTotalSpentSec = 0;
 let questionStartTimeMs = 0;
-let gameTimePerQ = 20;
-let gameRemaining = 20;
+let gameTimeMode = 'per_q';
+let gameTimeSec = 30;
+let gameRemaining = 30;
 let gameInterval = null;
 let gameLocked = false;
-let selectedBlocks = [];
 let selectedFillBlock = null;
+let totalGameAnswers = {}; // Umumiy vaqt rejimi uchun { idx: { isCorrect, userText } }
+
+// Juftliklarni moslashtirish holati
+let matchLeftSelected = null;
+let matchMatchedIds = new Set();
 
 let joinedRoomCode = null;
 let joinedPlayerName = null;
@@ -1707,11 +2231,41 @@ function closeGameSetup() {
   document.getElementById('gameSetupModal').classList.remove('open');
 }
 
-async function launchSoloGame() {
+async function launchGameFromModal(createLiveRoom) {
   const topics = Array.from(document.querySelectorAll('.gameTopicChk:checked')).map(c => c.value);
   let count = Math.max(1, Math.min(100, parseInt(document.getElementById('gameCountInput').value) || 10));
-  gameTimePerQ = Math.max(5, Math.min(300, parseInt(document.getElementById('gameTimeInput').value) || 20));
+  const preset = document.getElementById('gameTimePreset').value.split(':');
+  gameTimeMode = preset[0];
+  gameTimeSec = parseInt(preset[1]) || 30;
   closeGameSetup();
+
+  if (createLiveRoom) {
+    const hostName = (document.getElementById('roomPlayerName').value || '').trim() || "Xona Egasi";
+    const rRes = await fetch('/api/room/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        host_name: hostName,
+        mode: currentGameMode,
+        count,
+        time_mode: gameTimeMode,
+        time_sec: gameTimeSec,
+        topics
+      })
+    });
+    const rData = await rRes.json();
+    if (!rData.ok) {
+      alert(rData.error || "Xona ochishda xatolik");
+      return;
+    }
+    activeMainRoomCode = rData.room_code;
+    document.getElementById('mainRoomMonitor').style.display = 'block';
+    document.getElementById('mainRoomCodeText').textContent = activeMainRoomCode;
+    clearInterval(mainRoomStatsTimer);
+    pollMainRoomStats();
+    mainRoomStatsTimer = setInterval(pollMainRoomStats, 1500);
+    return;
+  }
 
   const res = await fetch('/api/questions', {
     method: 'POST',
@@ -1744,8 +2298,42 @@ async function joinExistingRoom() {
   joinedRoomCode = data.room_code;
   joinedPlayerName = data.player_name;
   currentGameMode = data.mode;
-  gameTimePerQ = data.time_per_q;
-  startArenaWithQuestions(data.questions);
+  gameTimeMode = data.time_mode || 'per_q';
+  gameTimeSec = data.time_sec || 30;
+
+  if (data.status === 'waiting') {
+    pendingJoinData = data;
+    document.getElementById('gamesHub').style.display = 'none';
+    document.getElementById('activeGameArena').style.display = 'none';
+    document.getElementById('waitingLobbyCard').style.display = 'block';
+    clearInterval(lobbyPollTimer);
+    checkLobbyStatus();
+    lobbyPollTimer = setInterval(checkLobbyStatus, 1500);
+  } else {
+    startArenaWithQuestions(data.questions);
+  }
+}
+
+async function checkLobbyStatus() {
+  if (!pendingJoinData) return;
+  try {
+    const res = await fetch(`/api/room/stats/${pendingJoinData.room_code}`);
+    const st = await res.json();
+    if (!st.ok) return;
+    const names = (st.leaderboard || []).map(p => p.player_name).join(', ');
+    document.getElementById('lobbyPlayersList').textContent = `Xonadagi ishtirokchilar (${st.players_count} ta): ${names}`;
+    if (st.status === 'active') {
+      clearInterval(lobbyPollTimer);
+      document.getElementById('waitingLobbyCard').style.display = 'none';
+      const qs = pendingJoinData.questions;
+      pendingJoinData = null;
+      startArenaWithQuestions(qs);
+    } else if (st.status === 'closed') {
+      clearInterval(lobbyPollTimer);
+      alert("Xona yakunlandi.");
+      leaveWaitingLobby();
+    }
+  } catch (e) {}
 }
 
 function startArenaWithQuestions(qs) {
@@ -1754,11 +2342,33 @@ function startArenaWithQuestions(qs) {
   gameCorrect = 0;
   gameWrong = 0;
   gameTotalSpentSec = 0;
+  totalGameAnswers = {};
 
   const info = GAME_MODES.find(m => m.id === currentGameMode);
   document.getElementById('gamesHub').style.display = 'none';
+  document.getElementById('waitingLobbyCard').style.display = 'none';
   document.getElementById('activeGameArena').style.display = 'block';
   document.getElementById('gameActiveTitle').textContent = info ? `${info.icon} ${info.title}` : "SQL O'yin";
+
+  clearInterval(gameInterval);
+  if (gameTimeMode === 'total') {
+    document.getElementById('gameTotalNav').style.display = 'flex';
+    document.getElementById('gameTotalControls').style.display = 'flex';
+    gameRemaining = gameTimeSec;
+    updateTimerDisplay('gameTimer', gameRemaining);
+    gameInterval = setInterval(() => {
+      gameRemaining--;
+      updateTimerDisplay('gameTimer', gameRemaining);
+      if (gameRemaining <= 0) {
+        clearInterval(gameInterval);
+        finishTotalGameEarly();
+      }
+    }, 1000);
+  } else {
+    document.getElementById('gameTotalNav').style.display = 'none';
+    document.getElementById('gameTotalControls').style.display = 'none';
+  }
+
   renderGameStep();
 }
 
@@ -1768,9 +2378,61 @@ function exitGame() {
   document.getElementById('gamesHub').style.display = 'block';
 }
 
+function renderGameTotalNav() {
+  const nav = document.getElementById('gameTotalNav');
+  nav.innerHTML = gameQuestions.map((_, i) => {
+    const isCurr = i === gameIdx ? 'current' : '';
+    const isAns = totalGameAnswers[i] !== undefined ? 'answered' : '';
+    return `<button class="q-nav-dot ${isCurr} ${isAns}" onclick="jumpToTotalGame(${i})">${i + 1}</button>`;
+  }).join('');
+}
+
+function jumpToTotalGame(i) {
+  gameIdx = i;
+  renderGameStep();
+}
+
+function navigateTotalGame(delta) {
+  const next = gameIdx + delta;
+  if (next >= 0 && next < gameQuestions.length) {
+    gameIdx = next;
+    renderGameStep();
+  }
+}
+
+async function finishTotalGameEarly() {
+  clearInterval(gameInterval);
+  gameCorrect = 0;
+  gameWrong = 0;
+  for (let i = 0; i < gameQuestions.length; i++) {
+    const ans = totalGameAnswers[i];
+    const isOk = Boolean(ans && ans.isCorrect);
+    if (isOk) gameCorrect++;
+    else gameWrong++;
+    if (joinedRoomCode && joinedPlayerName) {
+      await fetch('/api/room/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room_code: joinedRoomCode,
+          player_name: joinedPlayerName,
+          is_correct: isOk,
+          spent_sec: Math.max(1, Math.round((gameTimeSec - gameRemaining) / Math.max(1, gameQuestions.length))),
+          q_text: stripQuestionNumber(gameQuestions[i].question),
+          current_q: i + 1,
+          finished: (i === gameQuestions.length - 1)
+        })
+      });
+    }
+  }
+  gameTotalSpentSec = Math.max(1, gameTimeSec - gameRemaining);
+  gameIdx = gameQuestions.length;
+  renderGameStep();
+}
+
 function getSpentSecondsForCurrentQ() {
   const diff = Math.round((Date.now() - questionStartTimeMs) / 1000);
-  return Math.max(1, Math.min(gameTimePerQ, diff));
+  return Math.max(1, Math.min(gameTimeSec, diff));
 }
 
 async function sendRoomProgress(isCorrect, qText, isFinished) {
@@ -1795,8 +2457,13 @@ async function sendRoomProgress(isCorrect, qText, isFinished) {
 }
 
 async function renderGameStep() {
-  clearInterval(gameInterval);
+  if (gameTimeMode === 'per_q') {
+    clearInterval(gameInterval);
+  }
   if (gameIdx >= gameQuestions.length) {
+    clearInterval(gameInterval);
+    document.getElementById('gameTotalNav').style.display = 'none';
+    document.getElementById('gameTotalControls').style.display = 'none';
     const pct = gameQuestions.length ? Math.round((gameCorrect / gameQuestions.length) * 100) : 0;
     let rankBanner = '';
     if (joinedRoomCode) {
@@ -1806,7 +2473,7 @@ async function renderGameStep() {
         if (sData.ok) {
           const me = sData.leaderboard.find(x => x.player_name === joinedPlayerName);
           if (me) {
-            rankBanner = `<div style="margin:12px 0;">Sizning natijangiz: ${formatRankBadge(me.rank)}</div>`;
+            rankBanner = `<div style="margin:12px 0;">Natijangiz: ${formatRankBadge(me.rank)}</div>`;
           }
         }
       } catch (e) {}
@@ -1818,7 +2485,7 @@ async function renderGameStep() {
         <p style="font-size:16px; color:#e2e8f0; margin-bottom:18px;">
           To'g'ri: <b>${gameCorrect}</b> | Noto'g'ri: <b>${gameWrong}</b> | Sarflangan vaqt: <b>${formatDuration(gameTotalSpentSec)}</b> (${pct}%)
         </p>
-        <button class="btn btn-primary" onclick="exitGame()">← Bosh Menyuga Qaytish</button>
+        <button class="btn btn-primary" onclick="exitGame()">← O'yinlarga Qaytish</button>
       </div>
     `;
     document.getElementById('gameFeedback').innerHTML = '';
@@ -1826,132 +2493,181 @@ async function renderGameStep() {
   }
 
   gameLocked = false;
-  selectedBlocks = [];
   selectedFillBlock = null;
+  matchLeftSelected = null;
+  matchMatchedIds = new Set();
   questionStartTimeMs = Date.now();
 
   const q = gameQuestions[gameIdx];
   const cleanQ = stripQuestionNumber(q.question);
-  document.getElementById('gameActiveProgress').textContent = `Jarayon: ${gameIdx + 1} / ${gameQuestions.length}`;
+  document.getElementById('gameActiveProgress').textContent = `Topshiriq: ${gameIdx + 1} / ${gameQuestions.length}`;
   document.getElementById('gameQTopic').textContent = q.topic;
   document.getElementById('gameFeedback').innerHTML = '';
+
+  if (gameTimeMode === 'total') {
+    renderGameTotalNav();
+  }
 
   const body = document.getElementById('gameDynamicBody');
   const letters = ['A', 'B', 'C', 'D'];
 
-  if (currentGameMode === 'blocks_9_2') {
-    document.getElementById('gameQText').textContent = `${cleanQ} (9 blokdan 2 tasi olib tashlangan — 7 blokdan tering)`;
+  if (currentGameMode === 'fill_typing') {
+    document.getElementById('gameQText').textContent = cleanQ;
+    const parts = q.typing_parts || [q.sql_answer];
+    const ansCount = (q.typing_answers || []).length;
+    const prevVals = (totalGameAnswers[gameIdx] && totalGameAnswers[gameIdx].inputs) || [];
+    let sentenceHtml = '';
+    for (let i = 0; i < parts.length; i++) {
+      sentenceHtml += `<span>${parts[i]}</span>`;
+      if (i < ansCount) {
+        sentenceHtml += `<input type="text" class="blank-keyboard-input" id="typingBlank_${i}" value="${prevVals[i] || ''}" autocomplete="off" spellcheck="false" placeholder="...">`;
+      }
+    }
     body.innerHTML = `
-      <div style="font-size:13px; color:#94a3b8;">Pastdagi 7 ta blokdan keraklisini ketma-ket bosing:</div>
-      <div id="blockDropZone" class="drop-zone"></div>
-      <div id="blockPoolZone" class="blocks-pool"></div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-        <button class="btn btn-success" onclick="checkBlocksOrder()">✅ Tekshirish</button>
-        <button class="btn btn-secondary" onclick="resetBlocksSelection()">🧹 Tozalash</button>
-      </div>
+      <div class="typing-sentence-box">${sentenceHtml}</div>
+      <button class="btn btn-success" style="margin-top:10px;" onclick="checkTypingBlanks()">✅ Saqlash / Tekshirish</button>
     `;
-    renderBlocksUI();
+    setTimeout(() => {
+      const firstInp = document.getElementById('typingBlank_0');
+      if (firstInp) firstInp.focus();
+    }, 40);
   } else if (currentGameMode === 'fill_blocks') {
-    document.getElementById('gameQText').textContent = `${cleanQ} — Bo'sh joyga mos blokni tanlang:`;
+    document.getElementById('gameQText').textContent = cleanQ;
+    const prevChoice = totalGameAnswers[gameIdx] ? totalGameAnswers[gameIdx].choice : null;
+    if (prevChoice) selectedFillBlock = prevChoice;
     body.innerHTML = `
       <div class="code-box" style="font-size:17px; color:#fbbf24;">${q.blanked_sql}</div>
       <div id="fillBlocksPool" class="blocks-pool">
-        ${q.blank_options.map(blk => `<div class="sql-chip" onclick="selectFillBlock('${blk.replace(/'/g, "\\'")}', this)">${blk}</div>`).join('')}
+        ${q.blank_options.map(blk => `<div class="sql-chip ${prevChoice === blk ? 'selected' : ''}" onclick="selectFillBlock('${blk.replace(/'/g, "\\'")}', this)">${blk}</div>`).join('')}
       </div>
-      <button class="btn btn-success" style="margin-top:12px;" onclick="checkFillBlock()">✅ Tekshirish</button>
+      <button class="btn btn-success" style="margin-top:12px;" onclick="checkFillBlock()">✅ Saqlash / Tekshirish</button>
     `;
-  } else if (currentGameMode === 'bug_hunter') {
-    document.getElementById('gameQText').textContent = "Quyidagi SQL so'rovda qayerda sintaksis xatosi bor?";
+  } else if (currentGameMode === 'sql_match') {
+    document.getElementById('gameQText').textContent = "Chap tomondagi SQL operatorni bosing va o'ng tomondagi mos vazifasiga ulang:";
     body.innerHTML = `
-      <div class="code-box" style="font-size:16px; color:#fca5a5; border-color:#ef4444;">${q.buggy_sql}</div>
-      <div class="options-grid" id="gameOptionsGrid">
-        ${q.bug_options.map((opt, i) => `<button class="opt-btn" onclick="checkCustomTextOption('${opt.replace(/'/g, "\\'")}', '${q.bug_answer.replace(/'/g, "\\'")}', this)"><b>${letters[i]})</b> ${opt}</button>`).join('')}
+      <div class="match-grid">
+        <div class="match-col" id="matchLeftCol">
+          ${q.match.left.map(item => `<div class="match-item" id="mLeft_${item.id}" onclick="pickMatchLeft(${item.id})"><code>${item.code}</code></div>`).join('')}
+        </div>
+        <div class="match-col" id="matchRightCol">
+          ${q.match.right.map(item => `<div class="match-item" id="mRight_${item.id}" onclick="pickMatchRight(${item.id})">${item.desc}</div>`).join('')}
+        </div>
       </div>
     `;
-  } else if (currentGameMode === 'true_false') {
-    document.getElementById('gameQText').textContent = `Ushbu topshiriq uchun quyidagi SQL kod TO'G'RIMI? — "${cleanQ}"`;
+  } else if (currentGameMode === 'bug_fixer') {
+    document.getElementById('gameQText').textContent = "Quyidagi SQL koddagi sintaksis xatosini topib, to'g'rilab yozing:";
+    const prevSql = (totalGameAnswers[gameIdx] && totalGameAnswers[gameIdx].written) || q.buggy_sql;
+    body.innerHTML = `
+      <div style="font-size:13px; color:#fca5a5; margin-bottom:6px;">Xato kod: <code>${q.buggy_sql}</code></div>
+      <textarea id="bugFixInput" class="sql-editor" style="min-height:110px;">${prevSql}</textarea>
+      <button class="btn btn-success" style="margin-top:12px;" onclick="checkBugFixer()">✅ Kodni Tekshirish</button>
+    `;
+  } else if (currentGameMode === 'table_sim') {
+    const sim = q.sim;
+    const ths = sim.headers.map(h => `<th>${h}</th>`).join('');
+    const trs = sim.rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
+    const prevOpt = totalGameAnswers[gameIdx] ? totalGameAnswers[gameIdx].choice : null;
+    document.getElementById('gameQText').textContent = `Jadval: "${sim.table_name}" — Quyidagi so'rov qanday natija qaytaradi?`;
+    body.innerHTML = `
+      <div class="table-wrap" style="margin-bottom:12px;">
+        <table class="res-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>
+      </div>
+      <div class="code-box" style="font-size:15px; color:#6ee7b7;">${sim.query}</div>
+      <div class="options-grid" id="gameOptionsGrid">
+        ${sim.options.map((opt, i) => `<button class="opt-btn ${prevOpt === opt ? 'selected-ans' : ''}" onclick="checkTableSimOption('${opt.replace(/'/g, "\\'")}', '${sim.answer.replace(/'/g, "\\'")}', this)"><b>${letters[i]})</b> ${opt}</button>`).join('')}
+      </div>
+    `;
+  } else {
+    // blitz_tf
+    const prevBool = totalGameAnswers[gameIdx] ? totalGameAnswers[gameIdx].boolVal : null;
+    document.getElementById('gameQText').textContent = `Vazifa: "${cleanQ}" — Quyidagi SQL kod to'g'ri yozilganmi?`;
     body.innerHTML = `
       <div class="code-box" style="font-size:16px;">${q.tf_sql}</div>
       <div class="options-grid" id="gameOptionsGrid">
-        <button class="opt-btn" onclick="checkTrueFalseOption(true, this)">✅ TO'G'RI</button>
-        <button class="opt-btn" onclick="checkTrueFalseOption(false, this)">❌ NOTO'G'RI</button>
-      </div>
-    `;
-  } else if (currentGameMode === 'write_sql') {
-    document.getElementById('gameQText').textContent = cleanQ;
-    body.innerHTML = `
-      <textarea id="studentSqlInput" class="sql-editor" style="min-height:110px;" placeholder="SQL buyruqni bu yerga yozing..."></textarea>
-      <button class="btn btn-success" style="margin-top:12px;" onclick="checkWrittenSql()">✅ Kodni Tekshirish</button>
-    `;
-  } else {
-    document.getElementById('gameQText').textContent = cleanQ;
-    body.innerHTML = `
-      <div id="gameOptionsGrid" class="options-grid">
-        ${q.options.map((opt, i) => `<button class="opt-btn" onclick="checkGameOption(${i}, this)"><b>${letters[i]})</b> ${opt}</button>`).join('')}
+        <button class="opt-btn ${prevBool === true ? 'selected-ans' : ''}" onclick="checkTrueFalseOption(true, this)">✅ TO'G'RI</button>
+        <button class="opt-btn ${prevBool === false ? 'selected-ans' : ''}" onclick="checkTrueFalseOption(false, this)">❌ NOTO'G'RI</button>
       </div>
     `;
   }
 
-  gameRemaining = gameTimePerQ;
-  updateTimerDisplay('gameTimer', gameRemaining);
-  gameInterval = setInterval(() => {
-    gameRemaining--;
+  if (gameTimeMode === 'per_q') {
+    gameRemaining = gameTimeSec;
     updateTimerDisplay('gameTimer', gameRemaining);
-    if (gameRemaining <= 0) {
-      clearInterval(gameInterval);
-      handleGameTimeout();
-    }
-  }, 1000);
-}
-
-function renderBlocksUI() {
-  const q = gameQuestions[gameIdx];
-  const drop = document.getElementById('blockDropZone');
-  const pool = document.getElementById('blockPoolZone');
-  drop.innerHTML = selectedBlocks.length
-    ? selectedBlocks.map((b, idx) => `<div class="sql-chip selected" onclick="removeBlockFromDrop(${idx})">${b.text}</div>`).join('')
-    : `<span style="color:#64748b; font-size:13px;">Pastdagi 7 ta blokni bosing...</span>`;
-
-  pool.innerHTML = q.blocks_seven.map((txt, origIdx) => {
-    const used = selectedBlocks.some(s => s.origIdx === origIdx);
-    return used ? '' : `<div class="sql-chip" onclick="addBlockToDrop(${origIdx}, '${txt.replace(/'/g, "\\'")}')">${txt}</div>`;
-  }).join('');
-}
-
-function addBlockToDrop(origIdx, text) { if (!gameLocked) { selectedBlocks.push({ origIdx, text }); renderBlocksUI(); } }
-function removeBlockFromDrop(dropIdx) { if (!gameLocked) { selectedBlocks.splice(dropIdx, 1); renderBlocksUI(); } }
-function resetBlocksSelection() { if (!gameLocked) { selectedBlocks = []; renderBlocksUI(); } }
-
-function checkBlocksOrder() {
-  if (gameLocked) return;
-  const q = gameQuestions[gameIdx];
-  const userBuilt = selectedBlocks.map(b => b.text).join(' ').replace(/\s+/g, ' ').trim();
-  const target = q.sql_answer.replace(/\s+/g, ' ').trim();
-  if (userBuilt === target) {
-    gameLocked = true;
-    clearInterval(gameInterval);
-    gameCorrect++;
-    sendRoomProgress(true, q.question, (gameIdx + 1) >= gameQuestions.length);
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri terildi!</div>`;
-    setTimeout(() => { gameIdx++; renderGameStep(); }, 950);
-  } else {
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Tartib noto'g'ri!</strong>Qayta urinib ko'ring.</div>`;
+    gameInterval = setInterval(() => {
+      gameRemaining--;
+      updateTimerDisplay('gameTimer', gameRemaining);
+      if (gameRemaining <= 0) {
+        clearInterval(gameInterval);
+        handleGameTimeout();
+      }
+    }, 1000);
   }
 }
 
-function selectFillBlock(val, el) {
+/* 1. Klaviaturadan bo'sh joyni to'ldirish */
+function checkTypingBlanks() {
+  const q = gameQuestions[gameIdx];
+  const expected = q.typing_answers || [];
+  let allCorrect = true;
+  const inputs = [];
+  for (let i = 0; i < expected.length; i++) {
+    const inp = document.getElementById(`typingBlank_${i}`);
+    const raw = inp ? inp.value : '';
+    inputs.push(raw);
+    const val = raw.replace(/\s+/g, ' ').trim().toUpperCase();
+    const exp = expected[i].replace(/\s+/g, ' ').trim().toUpperCase();
+    if (val !== exp) {
+      allCorrect = false;
+      if (inp) inp.style.borderColor = '#ef4444';
+    } else {
+      if (inp) inp.style.borderColor = '#10b981';
+    }
+  }
+
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: allCorrect, inputs };
+    renderGameTotalNav();
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Javobingiz saqlandi!</div>`;
+    return;
+  }
+
   if (gameLocked) return;
+  gameLocked = true;
+  clearInterval(gameInterval);
+  if (allCorrect) {
+    gameCorrect++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
+  } else {
+    gameWrong++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'risi: <code>${expected.join('  |  ')}</code><br>To'liq kod: <code>${q.sql_answer}</code></div>`;
+  }
+  sendRoomProgress(allCorrect, q.question, (gameIdx + 1) >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
+}
+
+/* 2. Blokli bo'sh joyni to'ldirish */
+function selectFillBlock(val, el) {
+  if (gameLocked && gameTimeMode === 'per_q') return;
   selectedFillBlock = val;
   document.querySelectorAll('#fillBlocksPool .sql-chip').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
 }
 
 function checkFillBlock() {
-  if (gameLocked || !selectedFillBlock) return;
-  gameLocked = true;
-  clearInterval(gameInterval);
+  if (!selectedFillBlock) return;
   const q = gameQuestions[gameIdx];
   const isOk = selectedFillBlock.trim() === q.blank_answer.trim();
+
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, choice: selectedFillBlock };
+    renderGameTotalNav();
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Tanlovingiz saqlandi!</div>`;
+    return;
+  }
+
+  if (gameLocked) return;
+  gameLocked = true;
+  clearInterval(gameInterval);
   if (isOk) {
     gameCorrect++;
     document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
@@ -1963,51 +2679,120 @@ function checkFillBlock() {
   setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
 }
 
-function checkGameOption(chosenIdx, btn) {
-  if (gameLocked) return;
-  gameLocked = true;
-  clearInterval(gameInterval);
-  const q = gameQuestions[gameIdx];
-  const btns = document.querySelectorAll('#gameOptionsGrid .opt-btn');
-  btns[q.correct].classList.add('correct');
-  const isOk = chosenIdx === q.correct;
-  if (isOk) {
-    gameCorrect++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
-  } else {
-    gameWrong++;
-    btn.classList.add('wrong');
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri javob: <code>${q.options[q.correct]}</code></div>`;
-  }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
+/* 3. Juftliklarni moslashtirish */
+function pickMatchLeft(id) {
+  if (gameLocked || matchMatchedIds.has(id)) return;
+  matchLeftSelected = id;
+  document.querySelectorAll('#matchLeftCol .match-item').forEach(el => el.classList.remove('active-pick'));
+  document.getElementById(`mLeft_${id}`).classList.add('active-pick');
 }
 
-function checkCustomTextOption(chosen, answer, btn) {
+function pickMatchRight(id) {
+  if (gameLocked || matchLeftSelected === null || matchMatchedIds.has(id)) return;
+  const q = gameQuestions[gameIdx];
+  const leftEl = document.getElementById(`mLeft_${matchLeftSelected}`);
+  const rightEl = document.getElementById(`mRight_${id}`);
+
+  if (matchLeftSelected === id) {
+    matchMatchedIds.add(id);
+    leftEl.classList.remove('active-pick');
+    leftEl.classList.add('matched-ok');
+    rightEl.classList.add('matched-ok');
+    matchLeftSelected = null;
+
+    if (matchMatchedIds.size === 4) {
+      if (gameTimeMode === 'total') {
+        totalGameAnswers[gameIdx] = { isCorrect: true };
+        renderGameTotalNav();
+        document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar to'g'ri ulandi!</div>`;
+        return;
+      }
+      gameLocked = true;
+      clearInterval(gameInterval);
+      gameCorrect++;
+      document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar topildi!</div>`;
+      sendRoomProgress(true, "SQL Juftliklarini Moslashtirish", (gameIdx + 1) >= gameQuestions.length);
+      setTimeout(() => { gameIdx++; renderGameStep(); }, 950);
+    }
+  } else {
+    rightEl.classList.add('matched-err');
+    setTimeout(() => rightEl.classList.remove('matched-err'), 450);
+  }
+}
+
+/* 4. SQL Kodni Ta'mirlash (Bug Fixer) */
+function checkBugFixer() {
+  const q = gameQuestions[gameIdx];
+  const norm = s => s.replace(/;/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const rawInput = document.getElementById('bugFixInput').value || '';
+  const isOk = norm(rawInput) === norm(q.sql_answer);
+
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, written: rawInput };
+    renderGameTotalNav();
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Yozilgan kod saqlandi!</div>`;
+    return;
+  }
+
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
+  if (isOk) {
+    gameCorrect++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Ajoyib! Kod muvaffaqiyatli ta'mirlandi.</div>`;
+  } else {
+    gameWrong++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Hali xato bor!</strong>To'g'ri kod: <code>${q.sql_answer}</code></div>`;
+  }
+  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
+}
+
+/* 5. Jadval Simulyatori */
+function checkTableSimOption(chosen, answer, btn) {
   const q = gameQuestions[gameIdx];
   const isOk = chosen.trim() === answer.trim();
+
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, choice: chosen };
+    document.querySelectorAll('#gameOptionsGrid .opt-btn').forEach(b => b.classList.remove('selected-ans'));
+    btn.classList.add('selected-ans');
+    renderGameTotalNav();
+    return;
+  }
+
+  if (gameLocked) return;
+  gameLocked = true;
+  clearInterval(gameInterval);
   if (isOk) {
     gameCorrect++;
     btn.classList.add('correct');
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Xatoni topdingiz!</div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri natija!</div>`;
   } else {
     gameWrong++;
     btn.classList.add('wrong');
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>Asl xato: <code>${answer}</code></div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>Kutilgan natija: <code>${answer}</code></div>`;
   }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1200);
+  sendRoomProgress(isOk, q.sim.query, (gameIdx + 1) >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
 }
 
+/* 6. Tezkor SQL Dueti (Blitz) */
 function checkTrueFalseOption(userBool, btn) {
+  const q = gameQuestions[gameIdx];
+  const isOk = userBool === Boolean(q.tf_is_true);
+
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, boolVal: userBool };
+    document.querySelectorAll('#gameOptionsGrid .opt-btn').forEach(b => b.classList.remove('selected-ans'));
+    btn.classList.add('selected-ans');
+    renderGameTotalNav();
+    return;
+  }
+
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
-  const q = gameQuestions[gameIdx];
-  const isOk = userBool === Boolean(q.tf_is_true);
   if (isOk) {
     gameCorrect++;
     btn.classList.add('correct');
@@ -2018,37 +2803,17 @@ function checkTrueFalseOption(userBool, btn) {
     document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Xato!</strong>To'g'ri SQL: <code>${q.sql_answer}</code></div>`;
   }
   sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1200);
-}
-
-function checkWrittenSql() {
-  if (gameLocked) return;
-  gameLocked = true;
-  clearInterval(gameInterval);
-  const q = gameQuestions[gameIdx];
-  const norm = s => s.replace(/;/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-  const userVal = norm(document.getElementById('studentSqlInput').value || '');
-  const targetVal = norm(q.sql_answer);
-  const isOk = userVal === targetVal;
-  if (isOk) {
-    gameCorrect++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Ajoyib! SQL kod to'g'ri yozildi.</div>`;
-  } else {
-    gameWrong++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Farq bor!</strong>Kutilgan kod: <code>${q.sql_answer}</code></div>`;
-  }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1300);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
 }
 
 function handleGameTimeout() {
-  if (gameLocked) return;
+  if (gameLocked || gameTimeMode === 'total') return;
   gameLocked = true;
   gameWrong++;
   const q = gameQuestions[gameIdx];
   sendRoomProgress(false, q.question, (gameIdx + 1) >= gameQuestions.length);
   document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>⏰ Vaqt tugadi!</strong>To'g'ri javob: <code>${q.sql_answer}</code></div>`;
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1500);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
 }
 
 function updateTimerDisplay(elId, sec) {
@@ -2058,6 +2823,60 @@ function updateTimerDisplay(elId, sec) {
   el.textContent = `${m}:${s}`;
   if (sec <= 5) el.classList.add('danger');
   else el.classList.remove('danger');
+}
+
+/* ================= KIRISH & SAVOL QO'SHISH ================= */
+async function checkTeacherAuth() {
+  const res = await fetch('/api/teacher/status');
+  const data = await res.json();
+  if (data.authenticated) {
+    document.getElementById('teacherLoginCard').style.display = 'none';
+    document.getElementById('teacherDashboard').style.display = 'block';
+  } else {
+    document.getElementById('teacherLoginCard').style.display = 'block';
+    document.getElementById('teacherDashboard').style.display = 'none';
+  }
+}
+
+async function teacherLogin() {
+  const login = document.getElementById('teacherLoginInput').value;
+  const password = document.getElementById('teacherPassInput').value;
+  const res = await fetch('/api/teacher/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ login, password })
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    document.getElementById('teacherLoginMsg').innerHTML = `<div class="error-banner">${data.error}</div>`;
+  } else {
+    document.getElementById('teacherLoginMsg').innerHTML = '';
+    checkTeacherAuth();
+  }
+}
+
+async function teacherLogout() {
+  await fetch('/api/teacher/logout', { method: 'POST' });
+  checkTeacherAuth();
+}
+
+async function changeAdminCredentials() {
+  const new_login = document.getElementById('newAdminLogin').value;
+  const new_password = document.getElementById('newAdminPass').value;
+  const res = await fetch('/api/teacher/change_credentials', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ new_login, new_password })
+  });
+  const data = await res.json();
+  const msg = document.getElementById('credChangeMsg');
+  if (!data.ok) {
+    msg.innerHTML = `<div class="error-banner">${data.error}</div>`;
+  } else {
+    msg.innerHTML = `<div class="success-banner">✅ Login va parol yangilandi!</div>`;
+    document.getElementById('newAdminLogin').value = '';
+    document.getElementById('newAdminPass').value = '';
+  }
 }
 
 async function submitNewQuestion() {
@@ -2081,7 +2900,6 @@ async function submitNewQuestion() {
     msg.innerHTML = `<div class="error-banner"><strong>❌ Xato:</strong>${data.error}</div>`;
   } else {
     msg.innerHTML = `<div class="success-banner">✅ Savol bazaga qo'shildi! Jami savollar: ${data.total}</div>`;
-    document.getElementById('dbCounter').textContent = `${data.total} ta Savol | 12 Mavzu | 9 O'yin & Real-Time`;
     ['addQText', 'addOptA', 'addOptB', 'addOptC', 'addOptD'].forEach(id => document.getElementById(id).value = '');
   }
 }
@@ -2102,8 +2920,8 @@ def index():
         HTML_TEMPLATE,
         topics=TOPICS,
         lessons=LESSONS_DATA,
-        game_modes=GAME_MODES,
-        total_questions=f"{len(ALL_QUESTIONS):,}".replace(",", " ")
+        ref_guide=REFERENCE_GUIDE_DATA,
+        game_modes=GAME_MODES
     )
 
 if __name__ == "__main__":
