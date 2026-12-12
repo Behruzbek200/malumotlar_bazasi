@@ -4,13 +4,17 @@ import random
 import re
 import string
 import json
+import uuid
 from flask import Flask, request, jsonify, render_template_string, session
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "mysql_master_studio_secret_2026")
 
 DB_PATH = "sql_studio_user.db"
+SANDBOX_DIR = "sql_sandboxes"
 QUESTIONS_FILE = "savollar.txt"
+
+os.makedirs(SANDBOX_DIR, exist_ok=True)
 
 TOPICS = [
     "1. SQL Asoslari & SELECT",
@@ -28,6 +32,12 @@ TOPICS = [
 ]
 
 GAME_MODES = [
+    {
+        "id": "classic_test",
+        "icon": "📝",
+        "title": "Klassik SQL Test (4 Variantli)",
+        "desc": "Savolga mos to'g'ri SQL buyrug'ini 4 ta variant ichidan tanlang."
+    },
     {
         "id": "fill_typing",
         "icon": "⌨️",
@@ -262,92 +272,185 @@ LESSONS_DATA = {
 }
 
 REFERENCE_GUIDE_DATA = {
-    "1. SQL Buyruqlar Tasnifi (DDL, DML, DQL, TCL)": {
+    "1. SQL Buyruqlar Tasnifi (DDL, DML, DQL, TCL, DCL)": {
         "badge": "Ma'lumotnoma • 1-bo'lim",
-        "title": "SQL Buyruqlar Guruhlari va Vazifalari",
-        "intro": "Barcha SQL buyruqlari bajaradigan vazifasiga ko'ra 4 ta asosiy toifaga bo'linadi.",
+        "title": "SQL Buyruqlar Guruhlari va To'liq Ro'yxati",
+        "intro": "SQL tili bajaradigan vazifasiga ko'ra 5 ta asosiy kichik tilga bo'linadi. Quyida ularning barchasi jamlangan:",
         "table_headers": ["Toifa", "Buyruqlar", "Asosiy Vazifasi"],
         "table_rows": [
-            ["DQL (So'rovlar)", "SELECT", "Jadvallardan ma'lumotlarni qidirish, filtrlash va o'qish"],
-            ["DDL (Tuzilma)", "CREATE, ALTER, DROP, TRUNCATE", "Jadval, indeks va ko'rinishlar tuzilmasini yaratish va o'zgartirish"],
-            ["DML (Ma'lumot)", "INSERT, UPDATE, DELETE", "Jadval ichidagi qatorlarni qo'shish, yangilash va o'chirish"],
-            ["TCL (Tranzaksiya)", "BEGIN, COMMIT, ROLLBACK, SAVEPOINT", "O'zgarishlarni tasdiqlash yoki boshlang'ich holatga qaytarish"]
+            ["DQL (Data Query)", "SELECT, DISTINCT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT", "Ma'lumotlarni qidirish, filtrlash, guruhlash va saralash"],
+            ["DDL (Data Definition)", "CREATE, ALTER, DROP, TRUNCATE, RENAME", "Jadval, indeks, ko'rinish (VIEW) va sxema tuzilmasini boshqarish"],
+            ["DML (Data Manipulation)", "INSERT, UPDATE, DELETE, REPLACE", "Jadval ichidagi qatorlarni qo'shish, yangilash va o'chirish"],
+            ["TCL (Transaction Control)", "BEGIN, START TRANSACTION, COMMIT, ROLLBACK, SAVEPOINT", "Tranzaksiyalarni boshqarish va ma'lumotlar yaxlitligini saqlash"],
+            ["DCL (Data Control)", "GRANT, REVOKE", "Foydalanuvchilarga jadval va bazaga kirish huquqlarini berish/olish"]
         ],
-        "code": "-- DQL:\nSELECT ism, maosh FROM xodimlar WHERE bolim = 'IT';\n-- DDL:\nALTER TABLE xodimlar ADD tajriba INTEGER DEFAULT 1;\n-- DML:\nUPDATE xodimlar SET tajriba = 2 WHERE id = 5;"
+        "code": "-- DQL:\nSELECT ism, maosh FROM xodimlar WHERE bolim = 'IT';\n-- DDL:\nALTER TABLE xodimlar ADD tajriba INTEGER DEFAULT 1;\n-- DML:\nUPDATE xodimlar SET tajriba = 2 WHERE id = 5;\n-- TCL:\nBEGIN TRANSACTION; DELETE FROM temp_logs; ROLLBACK;"
     },
     "2. SQL So'rovning Bajarilish Tartibi (Order of Execution)": {
         "badge": "Ma'lumotnoma • 2-bo'lim",
         "title": "SQL Engine So'rovni Qaysi Tartibda Bajaradi?",
-        "intro": "Biz kodni SELECT dan boshlab yozamiz, lekin ma'lumotlar bazasi uni quyidagi qat'iy mantiqiy tartibda qayta ishlaydi:",
-        "table_headers": ["Bosqich", "Operator", "Nima sodir bo'ladi?"],
+        "intro": "Dasturchi kodni SELECT dan boshlab yozadi, ammo ma'lumotlar bazasi dvigateli uni quyidagi qat'iy mantiqiy tartibda qayta ishlaydi:",
+        "table_headers": ["Bosqich", "Operator", "Ichki Mexanizm"],
         "table_rows": [
-            ["1-bosqich", "FROM / JOIN", "Asosiy jadval tanlanadi va bog'langan jadvallar birlashtiriladi"],
-            ["2-bosqich", "WHERE", "Guruhlashdan oldin dastlabki qatorlar filtrlanadi"],
-            ["3-bosqich", "GROUP BY", "Qolgan qatorlar ko'rsatilgan ustun bo'yicha guruhlanadi"],
-            ["4-bosqich", "HAVING", "Guruhlangan natijalarga agregat shartlar qo'llanadi"],
-            ["5-bosqich", "SELECT", "Kerakli ustunlar hisoblanadi va taxalluslar (AS) beriladi"],
-            ["6-bosqich", "DISTINCT", "Takroriy qatorlar olib tashlanadi"],
-            ["7-bosqich", "ORDER BY", "Natijalar ASC yoki DESC tartibida saralanadi"],
-            ["8-bosqich", "LIMIT / OFFSET", "Faqat belgilangan sondagi qatorlar kesib olinadi"]
+            ["1-bosqich", "FROM / JOIN", "Asosiy jadval olinadi va bog'langan jadvallar ON sharti bilan birlashtiriladi"],
+            ["2-bosqich", "WHERE", "Guruhlashdan oldin dastlabki satrlar filtrlanadi (agregat ishlamaydi)"],
+            ["3-bosqich", "GROUP BY", "Filtrlangan satrlar ko'rsatilgan ustun qiymatlari bo'yicha guruhlanadi"],
+            ["4-bosqich", "HAVING", "Har bir guruhga agregat shartlar (COUNT, SUM, AVG) qo'llanadi"],
+            ["5-bosqich", "SELECT", "Kerakli ustunlar hisoblanadi va AS taxalluslari biriktiriladi"],
+            ["6-bosqich", "DISTINCT", "Natijadagi takroriy qatorlar olib tashlanadi"],
+            ["7-bosqich", "ORDER BY", "Natijalar ASC (o'sish) yoki DESC (kamayish) tartibida saralanadi"],
+            ["8-bosqich", "LIMIT / OFFSET", "Faqat belgilangan miqdordagi satrlar foydalanuvchiga qaytariladi"]
         ],
-        "code": "SELECT bolim, COUNT(*) AS soni\nFROM xodimlar\nWHERE holat = 'Faol'\nGROUP BY bolim\nHAVING COUNT(*) >= 3\nORDER BY soni DESC\nLIMIT 5;"
+        "code": "SELECT bolim, COUNT(*) AS xodim_soni, AVG(maosh) AS ortacha\nFROM xodimlar\nWHERE holat = 'Faol'\nGROUP BY bolim\nHAVING COUNT(*) >= 2\nORDER BY ortacha DESC\nLIMIT 5;"
     },
     "3. Ma'lumot Turlari (Data Types)": {
         "badge": "Ma'lumotnoma • 3-bo'lim",
-        "title": "Jadval Ustunlari Uchun Asosiy Ma'lumot Turlari",
-        "intro": "Har bir ustun uchun to'g'ri ma'lumot turini tanlash xotirani tejaydi va hisob-kitob aniqligini ta'minlaydi.",
-        "table_headers": ["Tur Nomi", "Tavsifi", "Misol Qiymatlar"],
+        "title": "MySQL va SQLite Ma'lumot Turlari Jadvali",
+        "intro": "Har bir ustun uchun to'g'ri ma'lumot turini tanlash disk hajmini tejaydi va qidiruv tezligini oshiradi.",
+        "table_headers": ["Tur Nomi", "Toifasi", "Tavsifi va Misollar"],
         "table_rows": [
-            ["INTEGER / INT", "Butun sonlar (ID, yosh, miqdor, ball)", "1, 25, -10, 2026"],
-            ["TEXT / VARCHAR", "Matnli satrlar (ism, manzil, email)", "'Alisher', 'Toshkent'"],
-            ["REAL / DECIMAL", "O'nlik kasr sonlar (narx, foiz, vazn)", "99.95, 12500.50"],
-            ["DATE / DATETIME", "Sana va vaqt qiymatlari (ISO formatda)", "'2026-12-12', '2026-12-12 14:30:00'"],
-            ["BLOB", "Ikkilik ma'lumotlar (fayl, rasm baytlari)", "X'53514C'"]
+            ["INT / INTEGER / BIGINT", "Raqamli", "Butun sonlar (ID, yosh, miqdor, ball): 1, 250, -40"],
+            ["DECIMAL(p,s) / REAL / FLOAT", "Raqamli", "O'nlik kasr sonlar (narx, balans, foiz): 12500.50, 99.95"],
+            ["VARCHAR(n) / TEXT", "Matnli", "O'zgaruvchan uzunlikdagi matnlar (ism, email, izoh): 'Sardor'"],
+            ["CHAR(n)", "Matnli", "Qat'iy belgilangan uzunlikdagi kodlar (ISO kod): 'UZB', 'USD'"],
+            ["DATE / DATETIME / TIMESTAMP", "Sana va Vaqt", "Sana va vaqt qiymatlari: '2026-12-12', '2026-12-12 09:30:00'"],
+            ["BOOLEAN / TINYINT(1)", "Mantiqiy", "Rost yoki yolg'on qiymatlar: 1 (TRUE), 0 (FALSE)"],
+            ["BLOB", "Ikkilik", "Rasm, hujjat yoki shifrlangan baytlar oqimi"]
         ],
-        "code": "CREATE TABLE buyurtmalar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  mijoz TEXT NOT NULL,\n  summa REAL DEFAULT 0.0,\n  sana TEXT DEFAULT '2026-12-12'\n);"
+        "code": "CREATE TABLE mahsulotlar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  nomi VARCHAR(120) NOT NULL,\n  narx DECIMAL(10, 2) DEFAULT 0.00,\n  mavjud BOOLEAN DEFAULT 1,\n  yaratilgan_sana DATETIME DEFAULT CURRENT_TIMESTAMP\n);"
     },
-    "4. Taqqoslash va Mantiqiy Operatorlar": {
+    "4. Taqqoslash, Mantiqiy va Qidiruv Operatorlari": {
         "badge": "Ma'lumotnoma • 4-bo'lim",
-        "title": "WHERE va HAVING Ichida Ishlatiladigan Operatorlar",
-        "intro": "Ma'lumotlarni aniq filtrlash uchun taqqoslash va maxsus qidiruv operatorlari qo'llaniladi.",
-        "table_headers": ["Operator", "Vazifasi", "Misol"],
+        "title": "WHERE va HAVING Shart Operatorlari To'plami",
+        "intro": "Ma'lumotlarni aniq va murakkab mezonlar bo'yicha saralash operatorlari:",
+        "table_headers": ["Operator", "Vazifasi", "Amaliy Misol"],
         "table_rows": [
-            ["= , != , <>", "Tenglik va teng emaslikni tekshirish", "WHERE lavozim != 'Stajyor'"],
-            ["BETWEEN a AND b", "a dan b gacha (chegaralar kiradi)", "WHERE yosh BETWEEN 18 AND 30"],
-            ["IN (v1, v2, ...)", "Ro'yxatdagi qiymatlardan biriga tenglik", "WHERE kurs IN (1, 2, 4)"],
-            ["LIKE 'shablon'", "Matn ichidan shablon bo'yicha qidirish (% va _)", "WHERE email LIKE '%@gmail.com'"],
-            ["IS NULL / IS NOT NULL", "Bo'sh (NULL) qiymatlarni tekshirish", "WHERE chegirma IS NOT NULL"]
+            ["= , != , <> , > , < , >= , <=", "Standart taqqoslash operatorlari", "WHERE maosh >= 5000000 AND bolim != 'HR'"],
+            ["AND / OR / NOT", "Mantiqiy bog'lovchilar", "WHERE (shahar = 'Toshkent' OR shahar = 'Buxoro') AND NOT yosh < 18"],
+            ["BETWEEN a AND b", "Yopiq oraliqni tekshirish (a va b kiradi)", "WHERE sana BETWEEN '2026-01-01' AND '2026-12-31'"],
+            ["IN (v1, v2, ...) / NOT IN", "Ro'yxat ichida bor-yo'qligini tekshirish", "WHERE kurs IN (1, 2, 3)"],
+            ["LIKE 'shablon'", "Shablon bo'yicha qidirish (% — istalgan belgi, _ — 1 ta belgi)", "WHERE telefon LIKE '+99890%'"],
+            ["IS NULL / IS NOT NULL", "Qiymat kiritilmagan (NULL) kataklarni tekshirish", "WHERE email IS NOT NULL"],
+            ["EXISTS (SELECT ...)", "Ichki so'rov kamida 1 ta qator qaytarsa TRUE", "WHERE EXISTS (SELECT 1 FROM buyurtmalar b WHERE b.mijoz_id = m.id)"]
         ],
-        "code": "SELECT * FROM talabalar\nWHERE kurs IN (2, 3)\n  AND ball BETWEEN 75 AND 100\n  AND ism LIKE 'S%';"
+        "code": "SELECT * FROM talabalar\nWHERE kurs IN (2, 3)\n  AND ball BETWEEN 80 AND 100\n  AND ism LIKE 'A_i%';"
     },
-    "5. Agregat va Skalyar Funksiyalar Lug'ati": {
+    "5. Agregat Funksiyalar va Guruhlash": {
         "badge": "Ma'lumotnoma • 5-bo'lim",
-        "title": "Eng Ko'p Ishlatiladigan SQL Funksiyalar Jadvali",
-        "intro": "Hisob-kitoblar, matnni tahrirlash va NULL qiymatlar bilan ishlash funksiyalari.",
-        "table_headers": ["Funksiya", "Turi", "Natijasi"],
+        "title": "Agregat Funksiyalar (COUNT, SUM, AVG, MIN, MAX, GROUP_CONCAT)",
+        "intro": "Ko'plab qatorlar ustida statistik hisob-kitoblar olib boruvchi funksiyalar:",
+        "table_headers": ["Funksiya", "Vazifasi", "Misol"],
         "table_rows": [
-            ["COUNT(*) / COUNT(ustun)", "Agregat", "Qatorlar sonini (yoki NULL bo'lmaganlar sonini) qaytaradi"],
-            ["SUM(ustun) / AVG(ustun)", "Agregat", "Yig'indi va o'rtacha arifmetik qiymatni hisoblaydi"],
-            ["MIN(ustun) / MAX(ustun)", "Agregat", "Eng kichik va eng katta qiymatni topadi"],
-            ["UPPER(s) / LOWER(s)", "Matn", "Matnni BOSH HARF yoki kichik harfga o'tkazadi"],
-            ["LENGTH(s) / TRIM(s)", "Matn", "Belgilar sonini topadi va chetdagi bo'shliqlarni kesadi"],
-            ["ROUND(x, n)", "Matematik", "Sonni verguldan keyin n xonagacha yaxlitlaydi"],
-            ["COALESCE(a, b, ...)", "Yordamchi", "Birinchi NULL bo'lmagan qiymatni qaytaradi"]
+            ["COUNT(*)", "Jadvaldagi barcha qatorlar sonini hisoblaydi (NULL ham kiradi)", "SELECT COUNT(*) FROM xodimlar;"],
+            ["COUNT(ustun)", "Faqat NULL bo'lmagan qiymatlar sonini sanaydi", "SELECT COUNT(telefon) FROM mijozlar;"],
+            ["COUNT(DISTINCT ustun)", "Takrorlanmas noyob qiymatlar sonini topadi", "SELECT COUNT(DISTINCT shahar) FROM mijozlar;"],
+            ["SUM(ustun)", "Raqamli ustundagi barcha qiymatlar yig'indisini hisoblaydi", "SELECT SUM(summa) FROM savdolar;"],
+            ["AVG(ustun)", "O'rtacha arifmetik qiymatni topadi (NULL ni hisobga olmaydi)", "SELECT AVG(ball) FROM talabalar;"],
+            ["MIN(ustun) / MAX(ustun)", "Eng kichik va eng katta qiymatni qaytaradi", "SELECT MIN(narx), MAX(narx) FROM mahsulotlar;"],
+            ["GROUP_CONCAT(ustun)", "Guruhdagi matnlarni bitta satrga vergul bilan birlashtiradi", "SELECT bolim, GROUP_CONCAT(ism) FROM xodimlar GROUP BY bolim;"]
         ],
-        "code": "SELECT\n  COUNT(*) AS jami_xodim,\n  ROUND(AVG(maosh), 2) AS ortacha_maosh,\n  MIN(maosh) AS min_maosh,\n  MAX(maosh) AS max_maosh\nFROM xodimlar;"
+        "code": "SELECT bolim,\n  COUNT(*) AS soni,\n  SUM(maosh) AS jami_fond,\n  ROUND(AVG(maosh), 2) AS ortacha_maosh\nFROM xodimlar\nGROUP BY bolim\nHAVING COUNT(*) > 1;"
     },
-    "6. JOIN Turlari Qiyosiy Jadvali": {
+    "6. Matn (String) Funksiyalari": {
         "badge": "Ma'lumotnoma • 6-bo'lim",
-        "title": "Jadvallarni Bog'lash Turlari (INNER, LEFT, RIGHT, CROSS)",
-        "intro": "Ikki jadval birlashtirilganda qaysi qatorlar natijada qolishini quyidagi jadval belgilaydi.",
-        "table_headers": ["JOIN Turi", "Natijaga Qaysi Qatorlar Kiradi?"],
+        "title": "Matnlar Bilan Ishlash Funksiyalari",
+        "intro": "Matnli ustunlarni formatlash, qirqish, birlashtirish va tozalash funksiyalari:",
+        "table_headers": ["Funksiya", "Vazifasi", "Natija Misoli"],
         "table_rows": [
-            ["INNER JOIN", "Faqat har ikkala jadvalda ham mos keluvchi kaliti bor qatorlar"],
-            ["LEFT JOIN", "Chap jadvaldagi BARCHA qatorlar + o'ng jadvaldan moslari (yo'q bo'lsa NULL)"],
-            ["RIGHT JOIN", "O'ng jadvaldagi BARCHA qatorlar + chap jadvaldan moslari (yo'q bo'lsa NULL)"],
-            ["CROSS JOIN", "Chap jadvalning har bir qatori o'ng jadvalning har bir qatori bilan juftlanadi"]
+            ["UPPER(s) / LOWER(s)", "Matnni katta yoki kichik harflarga o'tkazadi", "UPPER('sql') -> 'SQL'"],
+            ["LENGTH(s)", "Matndagi belgilar sonini qaytaradi", "LENGTH('Toshkent') -> 8"],
+            ["TRIM(s) / LTRIM / RTRIM", "Matn boshi va oxiridagi ortiqcha bo'shliqlarni olib tashlaydi", "TRIM('  Ali  ') -> 'Ali'"],
+            ["SUBSTR(s, pos, len)", "Matnning belgilangan joyidan qism kesib oladi", "SUBSTR('2026-12-12', 1, 4) -> '2026'"],
+            ["REPLACE(s, a, b)", "Matn ichidagi a qismini b bilan almashtiradi", "REPLACE('Salom dunyo', 'dunyo', 'SQL') -> 'Salom SQL'"],
+            ["CONCAT(a, b) / a || b", "Ikki yoki undan ortiq matnni birlashtiradi", "'Ism: ' || ism"]
         ],
-        "code": "SELECT t.ism, k.nomi AS kurs_nomi\nFROM talabalar t\nLEFT JOIN kurslar k ON t.kurs_id = k.id;"
+        "code": "SELECT UPPER(TRIM(ism)) AS toza_ism,\n  LENGTH(ism) AS uzunlik,\n  REPLACE(telefon, '+998', '998') AS formatlangan_tel\nFROM mijozlar;"
+    },
+    "7. Matematik va Sana Funksiyalari": {
+        "badge": "Ma'lumotnoma • 7-bo'lim",
+        "title": "Matematik Hisob-Kitob va Sana/Vaqt Funksiyalari",
+        "intro": "Sonlarni yaxlitlash, qoldiq topish va joriy sana/vaqt bilan ishlash funksiyalari:",
+        "table_headers": ["Funksiya", "Vazifasi", "Misol"],
+        "table_rows": [
+            ["ROUND(x, n)", "x sonini verguldan keyin n xonagacha yaxlitlaydi", "ROUND(15.678, 2) -> 15.68"],
+            ["ABS(x)", "Sonning modulini (musbat qiymatini) qaytaradi", "ABS(-45) -> 45"],
+            ["MOD(a, b) / a % b", "a ni b ga bo'lgandagi qoldiqni qaytaradi", "17 % 5 -> 2"],
+            ["DATE('now') / CURDATE()", "Joriy sanani YYYY-MM-DD formatda qaytaradi", "'2026-12-12'"],
+            ["DATETIME('now') / NOW()", "Joriy sana va vaqtni qaytaradi", "'2026-12-12 00:20:00'"],
+            ["STRFTIME('%Y', sana)", "Sanadan yil, oy yoki kunni ajratib oladi", "STRFTIME('%Y', '2026-12-12') -> '2026'"]
+        ],
+        "code": "SELECT ROUND(AVG(narx), 1) AS ortacha,\n  DATE('now') AS bugungi_sana,\n  DATETIME('now') AS hozirgi_vaqt;"
+    },
+    "8. Jadvallarni Bog'lash (JOIN va SET Operatorlari)": {
+        "badge": "Ma'lumotnoma • 8-bo'lim",
+        "title": "JOIN Turlari va UNION / INTERSECT / EXCEPT",
+        "intro": "Bir nechta jadvallarni gorizontal (JOIN) yoki vertikal (UNION) birlashtirish usullari:",
+        "table_headers": ["Operator", "Qanday Ishlaydi?"],
+        "table_rows": [
+            ["INNER JOIN", "Faqat ikkala jadvalda ham mos keluvchi kaliti bor qatorlarni chiqaradi"],
+            ["LEFT JOIN", "Chap jadvaldagi BARCHA qatorlarni + o'ng jadvaldan moslarini (yo'q bo'lsa NULL) chiqaradi"],
+            ["RIGHT JOIN", "O'ng jadvaldagi BARCHA qatorlarni + chap jadvaldan moslarini chiqaradi"],
+            ["CROSS JOIN", "Har bir qatorni ikkinchi jadvalning har bir qatori bilan juftlaydi (Dekart ko'paytma)"],
+            ["SELF JOIN", "Jadvalni o'ziga-o'zi taxallus (alias) orqali bog'lash (masalan: xodim va rahbar)"],
+            ["UNION / UNION ALL", "Ikki SELECT natijasini ustma-ust qo'shadi (UNION dublikatlarni o'chiradi, UNION ALL qoldiradi)"],
+            ["INTERSECT / EXCEPT", "Ikkala so'rovda umumiy qatorlarni (INTERSECT) yoki farqini (EXCEPT) topadi"]
+        ],
+        "code": "SELECT t.ism AS talaba, k.nomi AS kurs\nFROM talabalar t\nLEFT JOIN kurslar k ON t.kurs_id = k.id\nUNION\nSELECT 'Mehmon', 'Ochiq dars';"
+    },
+    "9. Jadval Cheklovlari (Constraints) va Kalitlar": {
+        "badge": "Ma'lumotnoma • 9-bo'lim",
+        "title": "Ma'lumotlar Bazasida Yaxlitlik Qoidalari",
+        "intro": "Jadval ustunlariga qo'yiladigan himoya cheklovlari ro'yxati:",
+        "table_headers": ["Cheklov (Constraint)", "Vazifasi"],
+        "table_rows": [
+            ["PRIMARY KEY", "Jadvaldagi har bir qatorni takrorlanmas yagona kalit bilan belgilaydi (NULL bo'lmaydi)"],
+            ["AUTOINCREMENT / AUTO_INCREMENT", "Yangi qator qo'shilganda ID raqamini avtomatik 1 taga oshirib boradi"],
+            ["FOREIGN KEY ... REFERENCES", "Ustunni boshqa jadvaldagi PRIMARY KEY ga bog'laydi (ON DELETE CASCADE)"],
+            ["UNIQUE", "Ustundagi barcha qiymatlar turlicha bo'lishini talab qiladi (masalan: email, login)"],
+            ["NOT NULL", "Ustunni bo'sh (NULL) qoldirishni taqiqlaydi"],
+            ["CHECK (shart)", "Kiritilayotgan qiymat mantiqiy shartga mosligini tekshiradi (masalan: narx > 0)"],
+            ["DEFAULT qiymat", "Qiymat berilmaganda avtomatik qo'yiladigan standart qiymat"]
+        ],
+        "code": "CREATE TABLE buyurtmalar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  mijoz_id INTEGER NOT NULL,\n  summa REAL CHECK(summa > 0),\n  holat TEXT DEFAULT 'Yangi',\n  FOREIGN KEY (mijoz_id) REFERENCES mijozlar(id) ON DELETE CASCADE\n);"
+    },
+    "10. Shartli Mantiq (CASE WHEN, COALESCE, NULLIF)": {
+        "badge": "Ma'lumotnoma • 10-bo'lim",
+        "title": "SQL Ichida Shartli Tarmoqlanish va NULL Boshqaruvi",
+        "intro": "So'rov natijasini shart asosida o'zgartirish va NULL xatolarini bartaraf etish vositalari:",
+        "table_headers": ["Konstruksiya", "Vazifasi"],
+        "table_rows": [
+            ["CASE WHEN ... THEN ... ELSE ... END", "SQL ichida ko'p tarmoqli IF-ELSE mantiqini bajaradi"],
+            ["COALESCE(v1, v2, ...)", "Chapdan o'ngga qarab birinchi NULL bo'lmagan qiymatni qaytaradi"],
+            ["IFNULL(a, b)", "Agar a NULL bo'lsa b ni, aks holda a ni qaytaradi"],
+            ["NULLIF(a, b)", "Agar a = b bo'lsa NULL qaytaradi (0 ga bo'lish xatosidan saqlaydi)"]
+        ],
+        "code": "SELECT ism,\n  COALESCE(telefon, 'Raqam yo''q') AS aloqa,\n  CASE\n    WHEN maosh >= 8000000 THEN 'Senior'\n    WHEN maosh >= 4000000 THEN 'Middle'\n    ELSE 'Junior'\n  END AS daraja\nFROM xodimlar;"
+    },
+    "11. Indekslar (INDEX), Ko'rinishlar (VIEW) va Triggerlar": {
+        "badge": "Ma'lumotnoma • 11-bo'lim",
+        "title": "Bazani Tezlashtirish va Avtomatlashtirish Obyektlari",
+        "intro": "Katta hajmli ma'lumotlar bazalarida unumdorlikni oshiruvchi tuzilmalar:",
+        "table_headers": ["Obyekt", "Buyruq", "Vazifasi"],
+        "table_rows": [
+            ["INDEX", "CREATE INDEX idx_nomi ON jadval(ustun);", "Qidiruv va saralash tezligini B-Tree orqali keskin oshiradi"],
+            ["UNIQUE INDEX", "CREATE UNIQUE INDEX idx_email ON users(email);", "Tez qidiruv + takroriy qiymatni taqiqlash"],
+            ["VIEW", "CREATE VIEW view_nomi AS SELECT ...;", "Murakkab so'rovni virtual jadval sifatida saqlash"],
+            ["TRIGGER", "CREATE TRIGGER trg_nomi AFTER INSERT ON ...;", "Jadvalda INSERT/UPDATE/DELETE bo'lganda avtomatik ishga tushuvchi kod"]
+        ],
+        "code": "CREATE INDEX idx_talaba_ball ON talabalar(ball);\nCREATE VIEW alochilar AS SELECT ism, ball FROM talabalar WHERE ball >= 86;\nSELECT * FROM alochilar;"
+    },
+    "12. Tranzaksiyalar va ACID Tamoyillari": {
+        "badge": "Ma'lumotnoma • 12-bo'lim",
+        "title": "ACID Kafolatlari va Tranzaksiyalarni Boshqarish",
+        "intro": "Ma'lumotlar bazasida ishonchlilikni ta'minlovchi 4 ta fundamental tamoyil:",
+        "table_headers": ["Tamoyil", "Ma'nosi", "Izoh"],
+        "table_rows": [
+            ["A — Atomicity (Atomarlik)", "Hammasi yoki hech narsa", "Tranzaksiyadagi barcha amallar bajariladi yoki hammasi bekor qilinadi"],
+            ["C — Consistency (Izchillik)", "Qoidalarga moslik", "Baza bir to'g'ri holatdan ikkinchi to'g'ri holatga o'tadi"],
+            ["I — Isolation (Izolyatsiya)", "O'zaro mustaqillik", "Parallel tranzaksiyalar bir-biriga xalaqit bermaydi"],
+            ["D — Durability (Barqarorlik)", "Doimiy saqlanish", "COMMIT qilingan ma'lumot elektr o'chsa ham yo'qolmaydi"]
+        ],
+        "code": "BEGIN TRANSACTION;\nUPDATE hisoblar SET balans = balans - 50000 WHERE id = 1;\nUPDATE hisoblar SET balans = balans + 50000 WHERE id = 2;\nCOMMIT;"
     }
 }
 
@@ -357,7 +460,12 @@ ALL_QUESTIONS = []
 def clean_question_text(text: str) -> str:
     cleaned = (text or "").strip()
     while True:
-        new_cleaned = re.sub(r"^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]+\s*", "", cleaned, flags=re.IGNORECASE).strip()
+        new_cleaned = re.sub(
+            r"^(?:savol\s*)?(?:\[\s*#?\d+\s*\]|\(\s*#?\d+\s*\)|#?\d+)\s*[\.\)\:\-\]]*\s*",
+            "",
+            cleaned,
+            flags=re.IGNORECASE
+        ).strip()
         if new_cleaned == cleaned:
             break
         cleaned = new_cleaned
@@ -390,6 +498,17 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def get_sandbox_db():
+    sid = session.get("sandbox_id")
+    if not sid or not re.match(r"^[a-f0-9]{32}$", sid):
+        sid = uuid.uuid4().hex
+        session["sandbox_id"] = sid
+    sb_path = os.path.join(SANDBOX_DIR, f"sb_{sid}.db")
+    conn = sqlite3.connect(sb_path, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
 def init_db():
     conn = get_db()
     cur = conn.cursor()
@@ -419,7 +538,6 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
-    # Agar eski jadvalda yangi ustunlar bo'lmasa qo'shib qo'yamiz
     cols = [r["name"] for r in cur.execute("PRAGMA table_info(game_rooms)").fetchall()]
     if "time_mode" not in cols:
         cur.execute("ALTER TABLE game_rooms ADD COLUMN time_mode TEXT NOT NULL DEFAULT 'per_q'")
@@ -449,13 +567,11 @@ def init_db():
 init_db()
 
 def get_user_tables():
-    conn = get_db()
+    conn = get_sandbox_db()
     cur = conn.cursor()
     cur.execute("""
         SELECT name FROM sqlite_master
-        WHERE type='table'
-          AND name NOT LIKE 'sqlite_%'
-          AND name NOT IN ('game_rooms', 'room_players', 'admin_settings')
+        WHERE type='table' AND name NOT LIKE 'sqlite_%'
         ORDER BY name;
     """)
     tables = []
@@ -468,6 +584,60 @@ def get_user_tables():
         tables.append({"name": t_name, "columns": cols, "count": cnt})
     conn.close()
     return tables
+
+def translate_mysql_to_sqlite(stmt: str) -> str:
+    s = stmt.strip()
+    low = s.lower()
+
+    if re.match(r"^show\s+tables\s*$", low):
+        return "SELECT name AS Tables_in_mysql_studio FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+
+    if re.match(r"^show\s+(databases|schemas)\s*$", low):
+        return "SELECT 'mysql_master_studio' AS Database"
+
+    m_desc = re.match(r"^(?:describe|desc|explain)\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s*$", s, flags=re.IGNORECASE)
+    if m_desc:
+        tbl = m_desc.group(1)
+        return f'SELECT name AS Field, type AS Type, CASE WHEN "notnull"=1 THEN \'NO\' ELSE \'YES\' END AS "Null", CASE WHEN pk=1 THEN \'PRI\' ELSE \'\' END AS "Key", dflt_value AS "Default" FROM pragma_table_info(\'{tbl}\')'
+
+    m_show_cols = re.match(r"^show\s+(?:full\s+)?columns\s+from\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s*$", s, flags=re.IGNORECASE)
+    if m_show_cols:
+        tbl = m_show_cols.group(1)
+        return f'SELECT name AS Field, type AS Type, CASE WHEN "notnull"=1 THEN \'NO\' ELSE \'YES\' END AS "Null", CASE WHEN pk=1 THEN \'PRI\' ELSE \'\' END AS "Key", dflt_value AS "Default" FROM pragma_table_info(\'{tbl}\')'
+
+    m_trunc = re.match(r"^truncate\s+(?:table\s+)?`?([A-Za-z_][A-Za-z0-9_]*)`?\s*$", s, flags=re.IGNORECASE)
+    if m_trunc:
+        tbl = m_trunc.group(1)
+        return f'DELETE FROM "{tbl}"'
+
+    s = re.sub(r"\bAUTO_INCREMENT\b", "AUTOINCREMENT", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bINT\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b", "INTEGER PRIMARY KEY AUTOINCREMENT", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bNOW\s*\(\s*\)", "DATETIME('now')", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bCURDATE\s*\(\s*\)", "DATE('now')", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bDATABASE\s*\(\s*\)", "'mysql_master_studio'", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bVERSION\s*\(\s*\)", "'MySQL 8.0 Studio'", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bIF\s*\(", "IIF(", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bENGINE\s*=\s*\w+", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bDEFAULT\s+CHARSET\s*=\s*\w+", "", s, flags=re.IGNORECASE)
+    return s.strip()
+
+def format_sql_error(err_msg: str) -> str:
+    low = err_msg.lower()
+    if "unique constraint failed" in low:
+        col = err_msg.split(":")[-1].strip()
+        return f"Takroriy kalit xatosi ({col}): bu ustunga avval kiritilgan ID yoki noyob qiymatni qayta kirita olmaysiz!"
+    if "not null constraint failed" in low:
+        col = err_msg.split(":")[-1].strip()
+        return f"Bo'sh qiymat xatosi ({col}): bu ustun NOT NULL qilib belgilangan, qiymat kiritish majburiy!"
+    if "no such table" in low:
+        tbl = err_msg.split(":")[-1].strip()
+        return f"Bunday jadval topilmadi ({tbl}). Avval jadvalni yarating yoki SHOW TABLES; orqali mavjud jadvallarni ko'ring."
+    if "no such column" in low:
+        col = err_msg.split(":")[-1].strip()
+        return f"Bunday ustun topilmadi ({col}). Matnli qiymatlarni qo'shtirnoq ichida ('Ali') yozganingizni tekshiring."
+    if "table" in low and "already exists" in low:
+        return "Bu nomdagi jadval allaqachon yaratilgan! Boshqa nom tanlang yoki CREATE TABLE IF NOT EXISTS yozing."
+    return err_msg
 
 @app.route("/api/teacher/status", methods=["GET"])
 def api_teacher_status():
@@ -517,8 +687,6 @@ def api_create_table():
     columns = data.get("columns") or []
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", table_name):
         return jsonify({"ok": False, "error": "Jadval nomi faqat lotin harflari, raqamlar va '_' belgisidan iborat bo'lsin (raqam bilan boshlanmasin)."})
-    if table_name.lower() in ("game_rooms", "room_players", "admin_settings"):
-        return jsonify({"ok": False, "error": "Bu nom tizim uchun band qilingan, boshqa nom tanlang."})
     if not columns:
         return jsonify({"ok": False, "error": "Kamida 1 ta ustun qo'shing!"})
     col_defs = []
@@ -543,28 +711,28 @@ def api_create_table():
         col_defs.append(part)
     sql = f'CREATE TABLE "{table_name}" ({", ".join(col_defs)});'
     try:
-        conn = get_db()
+        conn = get_sandbox_db()
         conn.execute(sql)
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "sql": sql, "tables": get_user_tables()})
     except Exception as e:
-        return jsonify({"ok": False, "error": f"Jadval yaratishda xatolik: {str(e)}"})
+        return jsonify({"ok": False, "error": format_sql_error(str(e))})
 
 @app.route("/api/drop_table", methods=["POST"])
 def api_drop_table():
     data = request.get_json(force=True)
     t_name = (data.get("table_name") or "").strip()
-    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", t_name) or t_name.lower() in ("game_rooms", "room_players", "admin_settings"):
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", t_name):
         return jsonify({"ok": False, "error": "Noto'g'ri jadval nomi!"})
     try:
-        conn = get_db()
+        conn = get_sandbox_db()
         conn.execute(f'DROP TABLE IF EXISTS "{t_name}";')
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "tables": get_user_tables()})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": format_sql_error(str(e))})
 
 @app.route("/api/run_sql", methods=["POST"])
 def api_run_sql():
@@ -572,11 +740,9 @@ def api_run_sql():
     raw_sql = (data.get("sql") or "").strip()
     if not raw_sql:
         return jsonify({"ok": False, "error": "SQL kod kiritilmadi!"})
-    lowered = raw_sql.lower()
-    if any(sys_tbl in lowered for sys_tbl in ("admin_settings", "game_rooms", "room_players")):
-        return jsonify({"ok": False, "error": "Tizim jadvallariga murojaat qilish taqiqlangan."})
 
-    conn = get_db()
+    conn = get_sandbox_db()
+    conn.create_function("CONCAT", -1, lambda *args: "".join("" if a is None else str(a) for a in args))
     cur = conn.cursor()
     statements = [s.strip() for s in raw_sql.split(";") if s.strip()]
     last_headers = []
@@ -585,7 +751,8 @@ def api_run_sql():
     executed_count = 0
     try:
         for stmt in statements:
-            cur.execute(stmt)
+            mapped_stmt = translate_mysql_to_sqlite(stmt)
+            cur.execute(mapped_stmt)
             executed_count += 1
             if cur.description:
                 last_headers = [d[0] for d in cur.description]
@@ -607,7 +774,7 @@ def api_run_sql():
         conn.close()
         return jsonify({
             "ok": False,
-            "error": f"{executed_count + 1}-buyruqda xato: {str(e)}",
+            "error": f"{executed_count + 1}-buyruqda xato: {format_sql_error(str(e))}",
             "bad_statement": statements[executed_count] if executed_count < len(statements) else raw_sql
         })
 
@@ -862,8 +1029,8 @@ def gen_room_code():
 @app.route("/api/room/create", methods=["POST"])
 def api_room_create():
     data = request.get_json(force=True)
-    host_name = (data.get("host_name") or "Xona Egasi").strip()[:30] or "Xona Egasi"
-    mode = data.get("mode") or "fill_typing"
+    host_name = (data.get("host_name") or "Admin").strip()[:30] or "Admin"
+    mode = data.get("mode") or "classic_test"
     selected_topics = data.get("topics") or TOPICS
     count = max(1, min(100, int(data.get("count", 10))))
     time_mode = data.get("time_mode") if data.get("time_mode") in ("per_q", "total") else "per_q"
@@ -880,8 +1047,8 @@ def api_room_create():
         code = gen_room_code()
 
     cur.execute(
-        "INSERT INTO game_rooms (room_code, host_name, mode, count, time_per_q, time_mode, time_sec, questions_json, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting')",
-        (code, host_name, mode, count, time_sec, time_mode, time_sec, json.dumps(questions_pack, ensure_ascii=False))
+        "INSERT INTO game_rooms (room_code, host_name, mode, count, time_mode, time_sec, questions_json, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting')",
+        (code, host_name, mode, count, time_mode, time_sec, json.dumps(questions_pack, ensure_ascii=False))
     )
     conn.commit()
     conn.close()
@@ -1095,14 +1262,14 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   body { background: radial-gradient(circle at top right, #0f1c3f, var(--bg-main) 55%); color: var(--text-main); min-height: 100vh; padding-bottom: 40px; }
   .container { max-width: 1380px; margin: 0 auto; padding: 16px; }
 
-  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: rgba(13, 21, 42, 0.92); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 18px; padding: 14px 20px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: rgba(13, 21, 42, 0.92); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 18px; padding: 14px 18px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo-badge { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #0ea5e9, #2563eb); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: #fff; box-shadow: 0 4px 15px rgba(14,165,233,0.4); }
-  .brand h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
-  .brand span { font-size: 12px; color: var(--text-muted); display: block; margin-top: 2px; }
+  .logo-badge { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #0ea5e9, #2563eb); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: #fff; box-shadow: 0 4px 15px rgba(14,165,233,0.4); }
+  .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  .brand span { font-size: 11.5px; color: var(--text-muted); display: block; margin-top: 2px; }
 
-  .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-  .nav-btn { background: var(--bg-panel); color: var(--text-muted); border: 1px solid var(--border); padding: 10px 15px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 6px; }
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
+  .nav-btn { background: var(--bg-panel); color: var(--text-muted); border: 1px solid var(--border); padding: 9px 13px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 6px; }
   .nav-btn:hover { color: #fff; border-color: var(--primary); transform: translateY(-1px); }
   .nav-btn.active { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; border-color: #3b82f6; box-shadow: 0 4px 15px rgba(37,99,235,0.4); }
 
@@ -1116,7 +1283,7 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
 
   .split-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; }
   .topic-menu { display: flex; flex-direction: column; gap: 8px; max-height: 75vh; overflow-y: auto; padding-right: 4px; }
-  .topic-item { text-align: left; background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-main); padding: 12px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .topic-item { text-align: left; background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-main); padding: 11px 13px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; }
   .topic-item:hover { border-color: var(--primary); }
   .topic-item.active { background: linear-gradient(135deg, rgba(37,99,235,0.25), rgba(14,165,233,0.15)); border-color: #38bdf8; color: #38bdf8; }
   .code-box { background: #050914; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; font-family: 'Fira Code', Consolas, monospace; font-size: 13.5px; color: #38bdf8; overflow-x: auto; white-space: pre-wrap; margin: 10px 0; line-height: 1.55; }
@@ -1127,7 +1294,7 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .ide-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
   textarea.sql-editor { width: 100%; min-height: 200px; background: #050914; color: #38bdf8; border: 1px solid var(--border); border-radius: 14px; padding: 16px; font-family: 'Fira Code', Consolas, monospace; font-size: 14.5px; line-height: 1.6; resize: vertical; outline: none; }
   textarea.sql-editor:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
-  .btn { border: none; border-radius: 11px; padding: 11px 18px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  .btn { border: none; border-radius: 11px; padding: 10px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
   .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
   .btn-success:hover { filter: brightness(1.08); transform: translateY(-1px); }
   .btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
@@ -1138,6 +1305,10 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .btn-secondary:hover { border-color: var(--primary); }
   .btn-danger { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
   .btn-danger:hover { background: rgba(239,68,68,0.28); }
+
+  .quick-sql-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .quick-chip { background: #0f1c3a; border: 1px solid #263c6e; color: #7dd3fc; padding: 5px 10px; border-radius: 8px; font-family: monospace; font-size: 12px; cursor: pointer; }
+  .quick-chip:hover { border-color: #38bdf8; color: #fff; }
 
   .error-banner { background: rgba(239, 68, 68, 0.14); border: 1.5px solid #ef4444; color: #fca5a5; padding: 14px 16px; border-radius: 12px; margin-top: 14px; font-size: 13.5px; line-height: 1.5; }
   .error-banner strong { color: #f87171; display: block; margin-bottom: 4px; font-size: 14px; }
@@ -1150,9 +1321,9 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   table.res-table tr:hover td { background: rgba(59,130,246,0.06); }
 
   .rank-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 13px; letter-spacing: 0.2px; }
-  .rank-gold { background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(234, 179, 8, 0.12)); border: 1.5px solid #facc15; color: #fde047; box-shadow: 0 0 14px rgba(250, 204, 21, 0.25); }
-  .rank-silver { background: linear-gradient(135deg, rgba(226, 232, 240, 0.22), rgba(148, 163, 184, 0.12)); border: 1.5px solid #cbd5e1; color: #f1f5f9; box-shadow: 0 0 12px rgba(203, 213, 225, 0.2); }
-  .rank-bronze { background: linear-gradient(135deg, rgba(251, 146, 60, 0.22), rgba(194, 65, 12, 0.12)); border: 1.5px solid #fb923c; color: #fdba74; box-shadow: 0 0 12px rgba(251, 146, 60, 0.2); }
+  .rank-gold { background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(234, 179, 8, 0.12)); border: 1.5px solid #facc15; color: #fde047; }
+  .rank-silver { background: linear-gradient(135deg, rgba(226, 232, 240, 0.22), rgba(148, 163, 184, 0.12)); border: 1.5px solid #cbd5e1; color: #f1f5f9; }
+  .rank-bronze { background: linear-gradient(135deg, rgba(251, 146, 60, 0.22), rgba(194, 65, 12, 0.12)); border: 1.5px solid #fb923c; color: #fdba74; }
   .rank-other { background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
 
   .input-field, .select-field { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); padding: 10px 12px; border-radius: 10px; font-size: 13.5px; outline: none; width: 100%; }
@@ -1190,7 +1361,6 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .blank-keyboard-input { display: inline-block; width: 155px; background: #0f172a; border: 2px solid #38bdf8; color: #fde047; font-family: 'Fira Code', Consolas, monospace; font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 8px; text-align: center; outline: none; margin: 0 4px; text-transform: uppercase; }
   .blank-keyboard-input:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.25); }
 
-  /* Juftliklarni moslashtirish */
   .match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
   .match-col { display: flex; flex-direction: column; gap: 10px; }
   .match-item { background: var(--bg-panel); border: 1.5px solid var(--border); padding: 13px 15px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: 0.2s; }
@@ -1199,7 +1369,6 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .match-item.matched-ok { border-color: #10b981; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; cursor: default; }
   .match-item.matched-err { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); }
 
-  /* Umumiy vaqt navigatori */
   .q-nav-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .q-nav-dot { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-panel); color: #cbd5e1; font-weight: 700; font-size: 13px; cursor: pointer; }
   .q-nav-dot.current { border-color: #38bdf8; background: #2563eb; color: #fff; }
@@ -1210,9 +1379,11 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   .game-card:hover { border-color: #38bdf8; transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,0.4); }
   .game-icon { font-size: 30px; margin-bottom: 10px; }
 
-  .room-bar { background: linear-gradient(135deg, rgba(37,99,235,0.16), rgba(16,185,129,0.12)); border: 1px solid #2b4c7e; border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
   .live-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
   .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: pulse 1s infinite; }
+
+  .qr-box { background: #fff; padding: 10px; border-radius: 14px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 25px rgba(0,0,0,0.4); }
+  .qr-box img { width: 156px; height: 156px; display: block; }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 999; padding: 16px; }
   .modal-backdrop.open { display: flex; }
@@ -1225,7 +1396,7 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   @media (max-width: 640px) {
     .config-grid, .options-grid, .match-grid { grid-template-columns: 1fr; }
     .topbar { padding: 12px; }
-    .nav-btn { padding: 8px 11px; font-size: 12.5px; }
+    .nav-btn { padding: 8px 11px; font-size: 12px; }
     .q-text { font-size: 16px; }
     .col-builder-row { grid-template-columns: 1fr 1fr; }
   }
@@ -1246,12 +1417,13 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
       <button class="nav-btn" onclick="switchTab('qollanma', this)">📖 To'liq Qo'llanma</button>
       <button class="nav-btn" onclick="switchTab('ide', this)">💻 SQL Maydoni</button>
       <button class="nav-btn" onclick="switchTab('testlar', this)">📝 Testlar</button>
-      <button class="nav-btn" onclick="switchTab('oyinlar', this)">🎮 O'yinlar & Jonli Xona</button>
+      <button class="nav-btn" onclick="switchTab('oyinlar', this)">🎮 O'yinlar</button>
+      <button class="nav-btn" onclick="switchTab('jonli', this)">🌐 Jonli Xona</button>
       <button class="nav-btn" onclick="switchTab('qoshish', this)">🔐 Kirish</button>
     </nav>
   </header>
 
-  <!-- 0 DAN PRO GACHA (CHUQUR AMALIY DARSLIK) -->
+  <!-- 0 DAN PRO GACHA -->
   <section id="sec-darslar" class="section active">
     <div class="split-layout">
       <div class="card">
@@ -1263,12 +1435,12 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
     </div>
   </section>
 
-  <!-- TO'LIQ QO'LLANMA (MA'LUMOTNOMA & JADVALLAR) -->
+  <!-- TO'LIQ QO'LLANMA -->
   <section id="sec-qollanma" class="section">
     <div class="split-layout">
       <div class="card">
         <div class="card-title">📖 To'liq Qo'llanma</div>
-        <div class="card-sub">SQL operatorlar, turlar va funksiyalar lug'ati</div>
+        <div class="card-sub">12 bo'limli mukammal SQL ma'lumotnoma</div>
         <div class="topic-menu" id="qollanmaMenu"></div>
       </div>
       <div class="card" id="qollanmaContent"></div>
@@ -1279,9 +1451,18 @@ HTML_TEMPLATE = '''<!DOCTYPE html>
   <section id="sec-ide" class="section">
     <div class="ide-grid">
       <div class="card">
-        <div class="card-title">💻 SQL Kod Oynasi</div>
-        <div class="card-sub">Jadvallaringiz ustida SQL so'rovlar yozib natijasini darhol ko'ring</div>
+        <div class="card-title">💻 SQL Konsol</div>
+        <div class="card-sub">SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, SHOW TABLES, DESCRIBE va boshqa barcha so'rovlarni bajaring</div>
+        <div class="quick-sql-chips">
+          <button class="quick-chip" onclick="insertQuickSql('SHOW TABLES;')">SHOW TABLES;</button>
+          <button class="quick-chip" onclick="insertQuickSql('SELECT * FROM ')">SELECT * FROM ...</button>
+          <button class="quick-chip" onclick="insertQuickSql('DESCRIBE ')">DESCRIBE ...</button>
+          <button class="quick-chip" onclick="insertQuickSql('INSERT INTO ')">INSERT INTO ...</button>
+          <button class="quick-chip" onclick="insertQuickSql('UPDATE ')">UPDATE ...</button>
+          <button class="quick-chip" onclick="insertQuickSql('DELETE FROM ')">DELETE FROM ...</button>
+        </div>
         <textarea id="sqlEditor" class="sql-editor" placeholder="Masalan:
+SHOW TABLES;
 INSERT INTO talabalar (ism, ball) VALUES ('Ali', 90);
 SELECT * FROM talabalar;"></textarea>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
@@ -1323,7 +1504,7 @@ SELECT * FROM talabalar;"></textarea>
         </div>
         <div>
           <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:6px;">Vaqt rejimi:</label>
-          <select id="testTimePreset" class="select-field" onchange="onTestTimePresetChange()">
+          <select id="testTimePreset" class="select-field">
             <option value="per_q:30" selected>Har 1 ta savol uchun — 30 soniya</option>
             <option value="per_q:15">Har 1 ta savol uchun — 15 soniya</option>
             <option value="per_q:60">Har 1 ta savol uchun — 60 soniya</option>
@@ -1358,7 +1539,6 @@ SELECT * FROM talabalar;"></textarea>
         </div>
       </div>
 
-      <!-- Umumiy vaqt rejimi uchun savollar navigatori -->
       <div id="testTotalNav" class="q-nav-pills" style="display:none;"></div>
 
       <div class="question-box">
@@ -1380,90 +1560,138 @@ SELECT * FROM talabalar;"></textarea>
     </div>
   </section>
 
-  <!-- O'YINLAR & JONLI XONA (ASOSIY OYNADA XONA OCHISH VA KIRISH) -->
+  <!-- O'YINLAR (FAQAT YAKKA MASHQ UCHUN) -->
   <section id="sec-oyinlar" class="section">
-    <div class="room-bar">
-      <div>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <strong style="font-size:16px; color:#38bdf8;">🌐 Jonli Musobaqa Xonasi</strong>
-          <span class="live-badge"><span class="live-dot"></span> REAL-TIME</span>
-        </div>
-        <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">
-          Xona kodini kiritib ishtirokchi sifatida qo'shiling yoki pastdagi o'yinlardan birini tanlab <b>Yangi Xona Oching</b>.
-        </div>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <input type="text" id="roomPlayerName" class="input-field" style="width:185px;" placeholder="Ism-familiyangiz...">
-        <input type="text" id="joinRoomCodeInput" class="input-field" style="width:130px; text-transform:uppercase;" placeholder="XONA KODI">
-        <button class="btn btn-success" onclick="joinExistingRoom()">🚪 Xonaga Kirish</button>
-        <button class="btn btn-secondary" onclick="openHistoryModal()">📜 Saqlangan Statistikalar</button>
-      </div>
-    </div>
-
-    <!-- Xona ochgan odam uchun boshqaruv va jonli jadval paneli -->
-    <div id="mainRoomMonitor" class="card" style="display:none; margin-bottom:18px; border-color:#2563eb;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
-        <div>
-          <span style="font-size:12.5px; color:#94a3b8;">Xona kodi (ishtirokchilarga bering):</span>
-          <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
-            <span id="mainRoomCodeText" style="font-size:28px; font-weight:900; color:#fbbf24; letter-spacing:3px;">------</span>
-            <span id="mainRoomStatusBadge" class="live-badge"><span class="live-dot"></span> KUTILMOQDA</span>
-          </div>
-          <div id="mainRoomMetaText" style="font-size:13px; color:#cbd5e1; margin-top:4px;"></div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="startMainRoomBtn" class="btn btn-success" onclick="startMainRoom()">▶ O'yinni Boshlash</button>
-          <button class="btn btn-primary" onclick="joinMyOwnMainRoom()">🎮 O'zim Ham Qo'shilish</button>
-          <button class="btn btn-danger" onclick="closeMainRoom()">⛔ Yakunlash</button>
-        </div>
-      </div>
-      <div id="mainRoomStatsTable"></div>
-    </div>
-
-    <!-- Talaba kutilayotgan xona (Lobby) ekrani -->
-    <div id="waitingLobbyCard" class="card" style="display:none; text-align:center; padding:34px 20px; margin-bottom:18px; border-color:#3b82f6;">
-      <div style="font-size:40px; margin-bottom:10px;">⏳</div>
-      <h2 style="font-size:22px; color:#38bdf8; margin-bottom:8px;">Xonaga muvaffaqiyatli kirdingiz!</h2>
-      <p style="color:#cbd5e1; font-size:15px; margin-bottom:14px;">
-        Xona egasi <b>"O'yinni Boshlash"</b> tugmasini bosishi kutilmoqda. Boshlanganda o'yin avtomatik ochiladi.
-      </p>
-      <div id="lobbyPlayersList" style="max-width:520px; margin:0 auto 18px; color:#fde047; font-weight:600;"></div>
-      <button class="btn btn-secondary" onclick="leaveWaitingLobby()">← Chiqish</button>
-    </div>
-
     <div id="gamesHub">
-      <div style="margin-bottom:14px;">
-        <h2 style="font-size:18px; color:#fff;">🎮 Interaktiv SQL O'yinlar</h2>
-      </div>
-      <div class="games-grid" id="gamesCardsGrid"></div>
-    </div>
-
-    <div id="activeGameArena" class="card" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <button class="btn btn-secondary" onclick="exitGame()">← O'yinlarga Qaytish</button>
-        <div style="text-align:center;">
-          <h3 id="gameActiveTitle" style="font-size:18px; color:#38bdf8;">O'yin</h3>
-          <span id="gameActiveProgress" style="font-size:13px; color:#fbbf24;"></span>
-        </div>
-        <div id="gameTimer" class="timer-pill">00:30</div>
-      </div>
-
-      <!-- Umumiy vaqt rejimi uchun navigator -->
-      <div id="gameTotalNav" class="q-nav-pills" style="display:none;"></div>
-
-      <div class="question-box">
-        <div id="gameQTopic" class="q-topic-tag">Mavzu</div>
-        <div id="gameQText" class="q-text">Topshiriq</div>
-        <div id="gameDynamicBody" style="margin-top:16px;"></div>
-        <div id="gameFeedback" style="margin-top:14px;"></div>
-        <div id="gameTotalControls" style="display:none; justify-content:space-between; margin-top:16px;">
-          <button class="btn btn-secondary" onclick="navigateTotalGame(-1)">← Oldingi</button>
-          <button class="btn btn-success" onclick="finishTotalGameEarly()">✅ Barchasini Yakunlash</button>
-          <button class="btn btn-primary" onclick="navigateTotalGame(1)">Keyingi →</button>
-        </div>
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title">🎮 Interaktiv SQL O'yinlar</div>
+        <div class="card-sub">O'zingiz yoqtirgan o'yin turini tanlab yakka tartibda mashq qiling. Jamoaviy musobaqa uchun yuqoridagi <b>"🌐 Jonli Xona"</b> bo'limiga o'ting.</div>
+        <div class="games-grid" id="gamesCardsGrid"></div>
       </div>
     </div>
   </section>
+
+  <!-- JONLI XONA (ALOHIDA BO'LIM: XONA OCHISH, QR KOD, KOD ORQALI KIRISH, BOSHLASH VA REAL-TIME REYTING) -->
+  <section id="sec-jonli" class="section">
+    <div id="jonliTopPanels" class="split-layout" style="grid-template-columns: 1fr 1.25fr; margin-bottom: 18px;">
+      <!-- 1. Xonaga kirish (Kod yoki QR orqali) -->
+      <div class="card">
+        <div class="card-title">🚪 Xonaga Qo'shilish</div>
+        <div class="card-sub">Xona kodini kiriting yoki QR-kodni telefon kamerasi bilan skaner qiling</div>
+        <div style="display:flex; flex-direction:column; gap:11px;">
+          <input type="text" id="roomPlayerName" class="input-field" placeholder="Ism-familiyangiz...">
+          <input type="text" id="joinRoomCodeInput" class="input-field" style="text-transform:uppercase; font-weight:700; letter-spacing:2px;" placeholder="XONA KODI (masalan: A7K9P2)">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-success" style="flex:1;" onclick="joinExistingRoom()">🚀 Xonaga Kirish</button>
+            <button class="btn btn-secondary" onclick="openQrScannerModal()">📷 QR Skaner</button>
+          </div>
+          <button class="btn btn-secondary" onclick="openHistoryModal()">📜 Oldingi Xonalar Statistikasi</button>
+        </div>
+      </div>
+
+      <!-- 2. Yangi Jonli Xona Ochish -->
+      <div class="card">
+        <div class="card-title">🌐 Yangi Jonli Xona Ochish</div>
+        <div class="card-sub">O'yin yoki test turini tanlab xona oching, QR-kod va kodni talabalarga ulashing</div>
+        <div class="config-grid" style="margin-bottom:10px;">
+          <div>
+            <label style="font-size:12.5px; color:var(--text-muted); display:block; margin-bottom:5px;">O'yin / Test turi:</label>
+            <select id="liveRoomModeSelect" class="select-field"></select>
+          </div>
+          <div>
+            <label style="font-size:12.5px; color:var(--text-muted); display:block; margin-bottom:5px;">Vaqt rejimi:</label>
+            <select id="liveRoomTimePreset" class="select-field">
+              <option value="per_q:30" selected>Har 1 ta savol — 30 soniya</option>
+              <option value="per_q:15">Har 1 ta savol — 15 soniya</option>
+              <option value="per_q:60">Har 1 ta savol — 60 soniya</option>
+              <option value="total:300">Umumiy vaqt — 5 daqiqa</option>
+              <option value="total:600">Umumiy vaqt — 10 daqiqa</option>
+              <option value="total:900">Umumiy vaqt — 15 daqiqa</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: 140px 1fr; gap:10px; align-items:end; margin-bottom:12px;">
+          <div>
+            <label style="font-size:12.5px; color:var(--text-muted); display:block; margin-bottom:5px;">Savollar soni:</label>
+            <input type="number" id="liveRoomCount" class="input-field" min="1" max="100" value="10">
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn btn-secondary" style="font-size:12px;" onclick="toggleAllCheckboxes('liveTopicChk', true)">Barcha mavzular</button>
+            <button class="btn btn-secondary" style="font-size:12px;" onclick="toggleAllCheckboxes('liveTopicChk', false)">Tozalash</button>
+          </div>
+        </div>
+        <div class="topics-checkbox-grid" id="liveTopicsGrid" style="max-height:145px; overflow-y:auto; margin-bottom:14px;"></div>
+        <button class="btn btn-primary" style="width:100%; padding:13px;" onclick="createLiveRoomDirectly()">✨ Jonli Xona Yaratish (Kod & QR)</button>
+      </div>
+    </div>
+
+    <!-- Xona egasi (Admin) boshqaruv paneli + QR + Real-Time statistika -->
+    <div id="mainRoomMonitor" class="card" style="display:none; margin-bottom:18px; border-color:#2563eb;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:18px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+          <div class="qr-box">
+            <img id="roomQrImg" src="" alt="QR Kod">
+            <span style="color:#0f172a; font-size:11px; font-weight:700; margin-top:4px;">Skaner qiling</span>
+          </div>
+          <div>
+            <span style="font-size:12.5px; color:#94a3b8;">Xona kodi:</span>
+            <div style="display:flex; align-items:center; gap:10px; margin-top:2px;">
+              <span id="mainRoomCodeText" style="font-size:32px; font-weight:900; color:#fbbf24; letter-spacing:3px;">------</span>
+              <button class="btn btn-secondary" style="padding:6px 11px; font-size:12px;" onclick="copyRoomLink()">📋 Havolani Nusxalash</button>
+            </div>
+            <div style="margin-top:6px;">
+              <span id="mainRoomStatusBadge" class="live-badge"><span class="live-dot"></span> KUTILMOQDA</span>
+            </div>
+            <div id="mainRoomMetaText" style="font-size:13px; color:#cbd5e1; margin-top:6px;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="startMainRoomBtn" class="btn btn-success" style="padding:13px 20px; font-size:15px;" onclick="startMainRoom()">▶ Boshlash</button>
+          <button class="btn btn-danger" onclick="closeMainRoom()">⛔ Xonani Yakunlash</button>
+        </div>
+      </div>
+
+      <div id="mainRoomStatsTable"></div>
+    </div>
+
+    <!-- Ishtirokchi kutish zali (Lobby) -->
+    <div id="waitingLobbyCard" class="card" style="display:none; text-align:center; padding:34px 20px; margin-bottom:18px; border-color:#3b82f6;">
+      <div style="font-size:42px; margin-bottom:10px;">⏳</div>
+      <h2 style="font-size:22px; color:#38bdf8; margin-bottom:8px;">Xonaga muvaffaqiyatli qo'shildingiz!</h2>
+      <p style="color:#cbd5e1; font-size:15px; margin-bottom:14px;">
+        Admin <b>"▶ Boshlash"</b> tugmasini bosishi kutilmoqda. Boshlangan zahoti savollar avtomatik ochiladi.
+      </p>
+      <div id="lobbyPlayersList" style="max-width:540px; margin:0 auto 18px; color:#fde047; font-weight:600;"></div>
+      <button class="btn btn-secondary" onclick="leaveWaitingLobby()">← Xonadan Chiqish</button>
+    </div>
+  </section>
+
+  <!-- UMUMIY O'YIN ARENASI (HAM YAKKA O'YIN, HAM JONLI XONA UCHUN) -->
+  <div id="activeGameArena" class="card" style="display:none; margin-top:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <button class="btn btn-secondary" onclick="exitGame()">← Chiqish</button>
+      <div style="text-align:center;">
+        <h3 id="gameActiveTitle" style="font-size:18px; color:#38bdf8;">O'yin</h3>
+        <span id="gameActiveProgress" style="font-size:13px; color:#fbbf24;"></span>
+      </div>
+      <div id="gameTimer" class="timer-pill">00:30</div>
+    </div>
+
+    <div id="gameTotalNav" class="q-nav-pills" style="display:none;"></div>
+
+    <div class="question-box">
+      <div id="gameQTopic" class="q-topic-tag">Mavzu</div>
+      <div id="gameQText" class="q-text">Topshiriq</div>
+      <div id="gameDynamicBody" style="margin-top:16px;"></div>
+      <div id="gameFeedback" style="margin-top:14px;"></div>
+      <div id="gameTotalControls" style="display:none; justify-content:space-between; margin-top:16px;">
+        <button class="btn btn-secondary" onclick="navigateTotalGame(-1)">← Oldingi</button>
+        <button class="btn btn-success" onclick="finishTotalGameEarly()">✅ Barchasini Yakunlash</button>
+        <button class="btn btn-primary" onclick="navigateTotalGame(1)">Keyingi →</button>
+      </div>
+    </div>
+  </div>
 
   <!-- KIRISH (FAQAT TEST/SAVOL QO'SHISH VA LOGIN-PAROL O'ZGARTIRISH) -->
   <section id="sec-qoshish" class="section">
@@ -1521,11 +1749,11 @@ SELECT * FROM talabalar;"></textarea>
   </section>
 </div>
 
-<!-- O'yin va Xona Sozlamalari Modali -->
+<!-- Yakka O'yin Sozlamalari Modali -->
 <div id="gameSetupModal" class="modal-backdrop">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h2 id="modalGameTitle" style="font-size:20px; color:#38bdf8;">⚙️ Sozlamalar</h2>
+      <h2 id="modalGameTitle" style="font-size:20px; color:#38bdf8;">⚙️ Yakka Mashq Sozlamalari</h2>
       <button class="btn btn-secondary" style="padding:6px 12px;" onclick="closeGameSetup()">✕</button>
     </div>
     <div class="config-grid">
@@ -1555,9 +1783,21 @@ SELECT * FROM talabalar;"></textarea>
     <div class="topics-checkbox-grid" id="gameTopicsGrid"></div>
     <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:20px;">
       <button class="btn btn-secondary" onclick="closeGameSetup()">Bekor qilish</button>
-      <button class="btn btn-primary" onclick="launchGameFromModal(false)">▶ Yakka Boshlash</button>
-      <button class="btn btn-success" onclick="launchGameFromModal(true)">🌐 Jonli Xona Ochish</button>
+      <button class="btn btn-primary" onclick="launchSoloGame()">▶ Boshlash</button>
     </div>
+  </div>
+</div>
+
+<!-- QR Skaner Modali (Kamera orqali) -->
+<div id="qrScannerModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:480px; text-align:center;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="font-size:18px; color:#38bdf8;">📷 QR Kodni Skaner Qiling</h3>
+      <button class="btn btn-secondary" style="padding:5px 11px;" onclick="closeQrScannerModal()">✕</button>
+    </div>
+    <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">Kamerani xona QR-kodiga qarating yoki telefon kamerasi orqali skaner qiling.</p>
+    <video id="qrVideo" autoplay playsinline style="width:100%; border-radius:14px; background:#000; border:1px solid var(--border);"></video>
+    <div id="qrScanStatus" style="margin-top:10px; font-size:13px; color:#fbbf24;">Kamera ishga tushirilmoqda...</div>
   </div>
 </div>
 
@@ -1608,7 +1848,7 @@ function formatDuration(sec) {
 function stripQuestionNumber(qText) {
   let t = (qText || '').trim();
   while (true) {
-    const nt = t.replace(/^(?:savol\s*)?#?\d+\s*[\.\)\:\-\]]+\s*/i, '').trim();
+    const nt = t.replace(/^(?:savol\s*)?(?:\[\s*#?\d+\s*\]|\(\s*#?\d+\s*\)|#?\d+)\s*[\.\)\:\-\]]*\s*/i, '').trim();
     if (nt === t) break;
     t = nt;
   }
@@ -1629,20 +1869,25 @@ function initMenus() {
   const qMenu = document.getElementById('qollanmaMenu');
   const testGrid = document.getElementById('testTopicsGrid');
   const gameGrid = document.getElementById('gameTopicsGrid');
+  const liveGrid = document.getElementById('liveTopicsGrid');
   const addSel = document.getElementById('addTopic');
   const gamesCardsGrid = document.getElementById('gamesCardsGrid');
+  const liveModeSel = document.getElementById('liveRoomModeSelect');
 
   GAME_MODES.forEach((gm) => {
-    gamesCardsGrid.innerHTML += `
-      <div class="game-card">
-        <div>
-          <div class="game-icon">${gm.icon}</div>
-          <div class="card-title">${gm.title}</div>
-          <div class="card-sub">${gm.desc}</div>
+    liveModeSel.innerHTML += `<option value="${gm.id}">${gm.icon} ${gm.title}</option>`;
+    if (gm.id !== 'classic_test') {
+      gamesCardsGrid.innerHTML += `
+        <div class="game-card">
+          <div>
+            <div class="game-icon">${gm.icon}</div>
+            <div class="card-title">${gm.title}</div>
+            <div class="card-sub">${gm.desc}</div>
+          </div>
+          <button class="btn btn-primary" onclick="openGameSetup('${gm.id}')">▶ O'yinni Boshlash</button>
         </div>
-        <button class="btn btn-primary" onclick="openGameSetup('${gm.id}')">⚙️ Boshlash / Xona Ochish</button>
-      </div>
-    `;
+      `;
+    }
   });
 
   TOPICS.forEach((t, idx) => {
@@ -1658,6 +1903,7 @@ function initMenus() {
 
     testGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="testTopicChk" value="${t}" checked><span>${t}</span></label>`;
     gameGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="gameTopicChk" value="${t}" checked><span>${t}</span></label>`;
+    liveGrid.innerHTML += `<label class="topic-chk"><input type="checkbox" class="liveTopicChk" value="${t}" checked><span>${t}</span></label>`;
     addSel.innerHTML += `<option value="${t}">${t}</option>`;
   });
 
@@ -1725,7 +1971,13 @@ function tryInIDE(sql) {
   switchTab('ide', ideBtn);
 }
 
-/* ================= SQL MAYDONI & JADVAL YARATISH ================= */
+/* ================= SQL KONSOL & JADVAL YARATISH ================= */
+function insertQuickSql(snippet) {
+  const ed = document.getElementById('sqlEditor');
+  ed.value = snippet;
+  ed.focus();
+}
+
 function addColumnRow(defaultName = '', defaultType = 'TEXT', isPk = false) {
   const container = document.getElementById('columnsContainer');
   const row = document.createElement('div');
@@ -1854,7 +2106,7 @@ function toggleAllCheckboxes(cls, state) {
   document.querySelectorAll('.' + cls).forEach(cb => cb.checked = state);
 }
 
-/* ================= TESTLAR (HAR 1 SAVOL YOKI UMUMIY VAQT REJIMI) ================= */
+/* ================= TESTLAR ================= */
 let testQuestions = [];
 let testIdx = 0;
 let testCorrectCount = 0;
@@ -1863,7 +2115,7 @@ let testTimeSec = 30;
 let testRemaining = 30;
 let testInterval = null;
 let testLocked = false;
-let testUserAnswers = {}; // Umumiy vaqt rejimi uchun { idx: chosenOption }
+let testUserAnswers = {};
 
 async function startBlockTest() {
   const topics = Array.from(document.querySelectorAll('.testTopicChk:checked')).map(c => c.value);
@@ -1972,7 +2224,6 @@ function renderTestQuestion() {
 
 function answerTestOption(chosenIdx, btn) {
   if (testTimeMode === 'total') {
-    // Umumiy vaqtda avtomatik keyingi savolga o'tib ketmaydi, belgilab qo'yadi
     testUserAnswers[testIdx] = chosenIdx;
     document.querySelectorAll('#testOptions .opt-btn').forEach(b => b.classList.remove('selected-ans'));
     btn.classList.add('selected-ans');
@@ -2032,7 +2283,7 @@ let latestLeaderboardCache = [];
 function renderLeaderboardHTML(data, roomCode) {
   latestLeaderboardCache = data.leaderboard || [];
   if (!latestLeaderboardCache.length) {
-    return `<div style="color:#94a3b8; font-size:13px; padding:10px;">Ishtirokchilar <b>${roomCode}</b> kodi orqali kirishi kutilmoqda...</div>`;
+    return `<div style="color:#94a3b8; font-size:13px; padding:10px;">Ishtirokchilar <b>${roomCode}</b> kodi yoki QR-kod orqali qo'shilishi kutilmoqda...</div>`;
   }
   const rowsHtml = latestLeaderboardCache.map((p, idx) => `
     <tr>
@@ -2117,21 +2368,69 @@ async function openHistoryModal() {
   document.getElementById('historyModal').classList.add('open');
 }
 
+function showRoomQrAndHeader(code) {
+  const joinUrl = `${window.location.origin}/?room=${encodeURIComponent(code)}`;
+  const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(joinUrl)}`;
+  document.getElementById('roomQrImg').src = qrApi;
+  document.getElementById('mainRoomCodeText').textContent = code;
+}
+
+function copyRoomLink() {
+  if (!activeMainRoomCode) return;
+  const joinUrl = `${window.location.origin}/?room=${encodeURIComponent(activeMainRoomCode)}`;
+  navigator.clipboard.writeText(joinUrl).then(() => {
+    alert(`Xona havolasi va kodi (${activeMainRoomCode}) nusxalandi!`);
+  });
+}
+
 function loadSavedRoomMonitor(code) {
   document.getElementById('historyModal').classList.remove('open');
   activeMainRoomCode = code;
   document.getElementById('mainRoomMonitor').style.display = 'block';
-  document.getElementById('mainRoomCodeText').textContent = code;
+  showRoomQrAndHeader(code);
   clearInterval(mainRoomStatsTimer);
   pollMainRoomStats();
   mainRoomStatsTimer = setInterval(pollMainRoomStats, 2000);
 }
 
-/* ================= ASOSIY OYNADA JONLI XONA & KUTISH ZALI ================= */
+/* ================= JONLI XONA (ADMIN & ISHTIROKCHI) ================= */
 let activeMainRoomCode = null;
 let mainRoomStatsTimer = null;
 let lobbyPollTimer = null;
 let pendingJoinData = null;
+
+async function createLiveRoomDirectly() {
+  const mode = document.getElementById('liveRoomModeSelect').value;
+  const count = Math.max(1, Math.min(100, parseInt(document.getElementById('liveRoomCount').value) || 10));
+  const preset = document.getElementById('liveRoomTimePreset').value.split(':');
+  const time_mode = preset[0];
+  const time_sec = parseInt(preset[1]) || 30;
+  const topics = Array.from(document.querySelectorAll('.liveTopicChk:checked')).map(c => c.value);
+
+  const rRes = await fetch('/api/room/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      host_name: "Admin",
+      mode,
+      count,
+      time_mode,
+      time_sec,
+      topics
+    })
+  });
+  const rData = await rRes.json();
+  if (!rData.ok) {
+    alert(rData.error || "Xona ochishda xatolik");
+    return;
+  }
+  activeMainRoomCode = rData.room_code;
+  document.getElementById('mainRoomMonitor').style.display = 'block';
+  showRoomQrAndHeader(activeMainRoomCode);
+  clearInterval(mainRoomStatsTimer);
+  pollMainRoomStats();
+  mainRoomStatsTimer = setInterval(pollMainRoomStats, 1500);
+}
 
 async function startMainRoom() {
   if (!activeMainRoomCode) return;
@@ -2181,23 +2480,70 @@ async function closeMainRoom() {
   pollMainRoomStats();
 }
 
-function joinMyOwnMainRoom() {
-  if (!activeMainRoomCode) return;
-  document.getElementById('joinRoomCodeInput').value = activeMainRoomCode;
-  if (!document.getElementById('roomPlayerName').value.trim()) {
-    document.getElementById('roomPlayerName').value = "Xona Egasi";
+/* ================= QR SKANER ================= */
+let qrVideoStream = null;
+let qrScanLoopTimer = null;
+
+async function openQrScannerModal() {
+  const modal = document.getElementById('qrScannerModal');
+  const video = document.getElementById('qrVideo');
+  const statusEl = document.getElementById('qrScanStatus');
+  modal.classList.add('open');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusEl.textContent = "Brauzer kameraga ruxsat bermadi. Xona kodini qo'lda kiriting.";
+    return;
   }
-  joinExistingRoom();
+  try {
+    qrVideoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = qrVideoStream;
+    statusEl.textContent = "QR kod qidirilmoqda...";
+
+    if ('BarcodeDetector' in window) {
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      qrScanLoopTimer = setInterval(async () => {
+        try {
+          const barcodes = await detector.detect(video);
+          if (barcodes && barcodes.length > 0) {
+            const raw = barcodes[0].rawValue || '';
+            let extracted = raw.trim().toUpperCase();
+            if (raw.includes('room=')) {
+              const u = new URL(raw);
+              extracted = (u.searchParams.get('room') || '').toUpperCase();
+            }
+            if (extracted) {
+              document.getElementById('joinRoomCodeInput').value = extracted;
+              closeQrScannerModal();
+              document.getElementById('roomPlayerName').focus();
+            }
+          }
+        } catch (e) {}
+      }, 400);
+    } else {
+      statusEl.textContent = "Telefon kamerasi orqali QR kodni skaner qiling yoki 6 xonali kodni kiriting.";
+    }
+  } catch (err) {
+    statusEl.textContent = "Kamerani ochib bo'lmadi. Xona kodini qo'lda kiriting.";
+  }
+}
+
+function closeQrScannerModal() {
+  clearInterval(qrScanLoopTimer);
+  if (qrVideoStream) {
+    qrVideoStream.getTracks().forEach(t => t.stop());
+    qrVideoStream = null;
+  }
+  document.getElementById('qrScannerModal').classList.remove('open');
 }
 
 function leaveWaitingLobby() {
   clearInterval(lobbyPollTimer);
   pendingJoinData = null;
   document.getElementById('waitingLobbyCard').style.display = 'none';
-  document.getElementById('gamesHub').style.display = 'block';
+  document.getElementById('jonliTopPanels').style.display = 'grid';
 }
 
-/* ================= 6 TA O'YIN MANTIQI ================= */
+/* ================= 6 TA O'YIN + JONLI XONA O'YIN ARENASI ================= */
 let currentGameMode = 'fill_typing';
 let gameQuestions = [];
 let gameIdx = 0;
@@ -2211,9 +2557,8 @@ let gameRemaining = 30;
 let gameInterval = null;
 let gameLocked = false;
 let selectedFillBlock = null;
-let totalGameAnswers = {}; // Umumiy vaqt rejimi uchun { idx: { isCorrect, userText } }
+let totalGameAnswers = {};
 
-// Juftliklarni moslashtirish holati
 let matchLeftSelected = null;
 let matchMatchedIds = new Set();
 
@@ -2231,41 +2576,13 @@ function closeGameSetup() {
   document.getElementById('gameSetupModal').classList.remove('open');
 }
 
-async function launchGameFromModal(createLiveRoom) {
+async function launchSoloGame() {
   const topics = Array.from(document.querySelectorAll('.gameTopicChk:checked')).map(c => c.value);
   let count = Math.max(1, Math.min(100, parseInt(document.getElementById('gameCountInput').value) || 10));
   const preset = document.getElementById('gameTimePreset').value.split(':');
   gameTimeMode = preset[0];
   gameTimeSec = parseInt(preset[1]) || 30;
   closeGameSetup();
-
-  if (createLiveRoom) {
-    const hostName = (document.getElementById('roomPlayerName').value || '').trim() || "Xona Egasi";
-    const rRes = await fetch('/api/room/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        host_name: hostName,
-        mode: currentGameMode,
-        count,
-        time_mode: gameTimeMode,
-        time_sec: gameTimeSec,
-        topics
-      })
-    });
-    const rData = await rRes.json();
-    if (!rData.ok) {
-      alert(rData.error || "Xona ochishda xatolik");
-      return;
-    }
-    activeMainRoomCode = rData.room_code;
-    document.getElementById('mainRoomMonitor').style.display = 'block';
-    document.getElementById('mainRoomCodeText').textContent = activeMainRoomCode;
-    clearInterval(mainRoomStatsTimer);
-    pollMainRoomStats();
-    mainRoomStatsTimer = setInterval(pollMainRoomStats, 1500);
-    return;
-  }
 
   const res = await fetch('/api/questions', {
     method: 'POST',
@@ -2303,7 +2620,7 @@ async function joinExistingRoom() {
 
   if (data.status === 'waiting') {
     pendingJoinData = data;
-    document.getElementById('gamesHub').style.display = 'none';
+    document.getElementById('jonliTopPanels').style.display = 'none';
     document.getElementById('activeGameArena').style.display = 'none';
     document.getElementById('waitingLobbyCard').style.display = 'block';
     clearInterval(lobbyPollTimer);
@@ -2345,7 +2662,7 @@ function startArenaWithQuestions(qs) {
   totalGameAnswers = {};
 
   const info = GAME_MODES.find(m => m.id === currentGameMode);
-  document.getElementById('gamesHub').style.display = 'none';
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.getElementById('waitingLobbyCard').style.display = 'none';
   document.getElementById('activeGameArena').style.display = 'block';
   document.getElementById('gameActiveTitle').textContent = info ? `${info.icon} ${info.title}` : "SQL O'yin";
@@ -2375,7 +2692,12 @@ function startArenaWithQuestions(qs) {
 function exitGame() {
   clearInterval(gameInterval);
   document.getElementById('activeGameArena').style.display = 'none';
-  document.getElementById('gamesHub').style.display = 'block';
+  if (joinedRoomCode) {
+    document.getElementById('jonliTopPanels').style.display = 'grid';
+    switchTab('jonli', document.querySelectorAll('.nav-btn')[5]);
+  } else {
+    switchTab('oyinlar', document.querySelectorAll('.nav-btn')[4]);
+  }
 }
 
 function renderGameTotalNav() {
@@ -2480,12 +2802,12 @@ async function renderGameStep() {
     }
     document.getElementById('gameDynamicBody').innerHTML = `
       <div style="text-align:center; padding:20px;">
-        <h2 style="font-size:24px; color:#10b981; margin-bottom:10px;">🏆 O'yin Yakunlandi!</h2>
+        <h2 style="font-size:24px; color:#10b981; margin-bottom:10px;">🏆 Yakunlandi!</h2>
         ${rankBanner}
         <p style="font-size:16px; color:#e2e8f0; margin-bottom:18px;">
           To'g'ri: <b>${gameCorrect}</b> | Noto'g'ri: <b>${gameWrong}</b> | Sarflangan vaqt: <b>${formatDuration(gameTotalSpentSec)}</b> (${pct}%)
         </p>
-        <button class="btn btn-primary" onclick="exitGame()">← O'yinlarga Qaytish</button>
+        <button class="btn btn-primary" onclick="exitGame()">← Orqaga Qaytish</button>
       </div>
     `;
     document.getElementById('gameFeedback').innerHTML = '';
@@ -2511,7 +2833,15 @@ async function renderGameStep() {
   const body = document.getElementById('gameDynamicBody');
   const letters = ['A', 'B', 'C', 'D'];
 
-  if (currentGameMode === 'fill_typing') {
+  if (currentGameMode === 'classic_test') {
+    const prevChoice = totalGameAnswers[gameIdx] ? totalGameAnswers[gameIdx].choiceIdx : null;
+    document.getElementById('gameQText').textContent = cleanQ;
+    body.innerHTML = `
+      <div class="options-grid" id="gameOptionsGrid">
+        ${q.options.map((opt, i) => `<button class="opt-btn ${prevChoice === i ? 'selected-ans' : ''}" onclick="checkClassicArenaOption(${i}, this)"><b>${letters[i]})</b> ${opt}</button>`).join('')}
+      </div>
+    `;
+  } else if (currentGameMode === 'fill_typing') {
     document.getElementById('gameQText').textContent = cleanQ;
     const parts = q.typing_parts || [q.sql_answer];
     const ansCount = (q.typing_answers || []).length;
@@ -2578,7 +2908,6 @@ async function renderGameStep() {
       </div>
     `;
   } else {
-    // blitz_tf
     const prevBool = totalGameAnswers[gameIdx] ? totalGameAnswers[gameIdx].boolVal : null;
     document.getElementById('gameQText').textContent = `Vazifa: "${cleanQ}" — Quyidagi SQL kod to'g'ri yozilganmi?`;
     body.innerHTML = `
@@ -2604,50 +2933,69 @@ async function renderGameStep() {
   }
 }
 
-/* 1. Klaviaturadan bo'sh joyni to'ldirish */
+function checkClassicArenaOption(chosenIdx, btn) {
+  const q = gameQuestions[gameIdx];
+  const isOk = chosenIdx === q.correct;
+  if (gameTimeMode === 'total') {
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, choiceIdx: chosenIdx };
+    document.querySelectorAll('#gameOptionsGrid .opt-btn').forEach(b => b.classList.remove('selected-ans'));
+    btn.classList.add('selected-ans');
+    renderGameTotalNav();
+    return;
+  }
+  if (gameLocked) return;
+  gameLocked = true;
+  clearInterval(gameInterval);
+  const btns = document.querySelectorAll('#gameOptionsGrid .opt-btn');
+  btns[q.correct].classList.add('correct');
+  if (isOk) {
+    gameCorrect++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
+  } else {
+    gameWrong++;
+    btn.classList.add('wrong');
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri javob: <code>${q.options[q.correct]}</code></div>`;
+  }
+  sendRoomProgress(isOk, q.question, gameIdx + 1 >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1000);
+}
+
 function checkTypingBlanks() {
   const q = gameQuestions[gameIdx];
   const expected = q.typing_answers || [];
-  let allCorrect = true;
-  const inputs = [];
+  let allMatch = true;
+  const userInputs = [];
   for (let i = 0; i < expected.length; i++) {
     const inp = document.getElementById(`typingBlank_${i}`);
-    const raw = inp ? inp.value : '';
-    inputs.push(raw);
-    const val = raw.replace(/\s+/g, ' ').trim().toUpperCase();
-    const exp = expected[i].replace(/\s+/g, ' ').trim().toUpperCase();
-    if (val !== exp) {
-      allCorrect = false;
-      if (inp) inp.style.borderColor = '#ef4444';
-    } else {
-      if (inp) inp.style.borderColor = '#10b981';
-    }
+    const val = (inp ? inp.value : '').trim().replace(/\s+/g, ' ').toUpperCase();
+    userInputs.push(inp ? inp.value : '');
+    const exp = expected[i].trim().replace(/\s+/g, ' ').toUpperCase();
+    if (val !== exp) allMatch = false;
   }
 
   if (gameTimeMode === 'total') {
-    totalGameAnswers[gameIdx] = { isCorrect: allCorrect, inputs };
-    renderGameTotalNav();
+    totalGameAnswers[gameIdx] = { isCorrect: allMatch, inputs: userInputs };
     document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Javobingiz saqlandi!</div>`;
+    renderGameTotalNav();
     return;
   }
 
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
-  if (allCorrect) {
+
+  if (allMatch) {
     gameCorrect++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Mukammal! To'liq so'rov: <code>${q.sql_answer}</code></div>`;
   } else {
     gameWrong++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'risi: <code>${expected.join('  |  ')}</code><br>To'liq kod: <code>${q.sql_answer}</code></div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri javob: <code>${expected.join(' ... ')}</code><br>To'liq kod: <code>${q.sql_answer}</code></div>`;
   }
-  sendRoomProgress(allCorrect, q.question, (gameIdx + 1) >= gameQuestions.length);
+  sendRoomProgress(allMatch, q.question, gameIdx + 1 >= gameQuestions.length);
   setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
 }
 
-/* 2. Blokli bo'sh joyni to'ldirish */
 function selectFillBlock(val, el) {
-  if (gameLocked && gameTimeMode === 'per_q') return;
   selectedFillBlock = val;
   document.querySelectorAll('#fillBlocksPool .sql-chip').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
@@ -2656,30 +3004,30 @@ function selectFillBlock(val, el) {
 function checkFillBlock() {
   if (!selectedFillBlock) return;
   const q = gameQuestions[gameIdx];
-  const isOk = selectedFillBlock.trim() === q.blank_answer.trim();
+  const isOk = selectedFillBlock.toUpperCase() === q.blank_answer.toUpperCase();
 
   if (gameTimeMode === 'total') {
     totalGameAnswers[gameIdx] = { isCorrect: isOk, choice: selectedFillBlock };
-    renderGameTotalNav();
     document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Tanlovingiz saqlandi!</div>`;
+    renderGameTotalNav();
     return;
   }
 
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
+
   if (isOk) {
     gameCorrect++;
     document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
   } else {
     gameWrong++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'risi: <code>${q.blank_answer}</code></div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri so'z: <code>${q.blank_answer}</code></div>`;
   }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
+  sendRoomProgress(isOk, q.question, gameIdx + 1 >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1200);
 }
 
-/* 3. Juftliklarni moslashtirish */
 function pickMatchLeft(id) {
   if (gameLocked || matchMatchedIds.has(id)) return;
   matchLeftSelected = id;
@@ -2687,14 +3035,14 @@ function pickMatchLeft(id) {
   document.getElementById(`mLeft_${id}`).classList.add('active-pick');
 }
 
-function pickMatchRight(id) {
-  if (gameLocked || matchLeftSelected === null || matchMatchedIds.has(id)) return;
-  const q = gameQuestions[gameIdx];
-  const leftEl = document.getElementById(`mLeft_${matchLeftSelected}`);
-  const rightEl = document.getElementById(`mRight_${id}`);
+function pickMatchRight(rightId) {
+  if (gameLocked || matchLeftSelected === null || matchMatchedIds.has(rightId)) return;
+  const leftId = matchLeftSelected;
+  const leftEl = document.getElementById(`mLeft_${leftId}`);
+  const rightEl = document.getElementById(`mRight_${rightId}`);
 
-  if (matchLeftSelected === id) {
-    matchMatchedIds.add(id);
+  if (leftId === rightId) {
+    matchMatchedIds.add(leftId);
     leftEl.classList.remove('active-pick');
     leftEl.classList.add('matched-ok');
     rightEl.classList.add('matched-ok');
@@ -2703,16 +3051,16 @@ function pickMatchRight(id) {
     if (matchMatchedIds.size === 4) {
       if (gameTimeMode === 'total') {
         totalGameAnswers[gameIdx] = { isCorrect: true };
+        document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar to'g'ri moslashtirildi!</div>`;
         renderGameTotalNav();
-        document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar to'g'ri ulandi!</div>`;
         return;
       }
       gameLocked = true;
       clearInterval(gameInterval);
       gameCorrect++;
-      document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar topildi!</div>`;
-      sendRoomProgress(true, "SQL Juftliklarini Moslashtirish", (gameIdx + 1) >= gameQuestions.length);
-      setTimeout(() => { gameIdx++; renderGameStep(); }, 950);
+      document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Barcha juftliklar to'g'ri moslashtirildi!</div>`;
+      sendRoomProgress(true, "SQL Juftliklarini Moslashtirish", gameIdx + 1 >= gameQuestions.length);
+      setTimeout(() => { gameIdx++; renderGameStep(); }, 1000);
     }
   } else {
     rightEl.classList.add('matched-err');
@@ -2720,39 +3068,37 @@ function pickMatchRight(id) {
   }
 }
 
-/* 4. SQL Kodni Ta'mirlash (Bug Fixer) */
 function checkBugFixer() {
   const q = gameQuestions[gameIdx];
-  const norm = s => s.replace(/;/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-  const rawInput = document.getElementById('bugFixInput').value || '';
-  const isOk = norm(rawInput) === norm(q.sql_answer);
+  const rawUser = document.getElementById('bugFixInput').value;
+  const userSql = rawUser.trim().replace(/;+$/, '').replace(/\s+/g, ' ').toUpperCase();
+  const targetSql = q.sql_answer.trim().replace(/;+$/, '').replace(/\s+/g, ' ').toUpperCase();
+  const isOk = userSql === targetSql;
 
   if (gameTimeMode === 'total') {
-    totalGameAnswers[gameIdx] = { isCorrect: isOk, written: rawInput };
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, written: rawUser };
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Kod saqlandi!</div>`;
     renderGameTotalNav();
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">💾 Yozilgan kod saqlandi!</div>`;
     return;
   }
 
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
+
   if (isOk) {
     gameCorrect++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Ajoyib! Kod muvaffaqiyatli ta'mirlandi.</div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ Ajoyib! Xato muvaffaqiyatli tuzatildi.</div>`;
   } else {
     gameWrong++;
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Hali xato bor!</strong>To'g'ri kod: <code>${q.sql_answer}</code></div>`;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Hali xatolik bor!</strong>To'g'ri ko'rinishi: <code>${q.sql_answer}</code></div>`;
   }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
+  sendRoomProgress(isOk, q.question, gameIdx + 1 >= gameQuestions.length);
   setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
 }
 
-/* 5. Jadval Simulyatori */
-function checkTableSimOption(chosen, answer, btn) {
-  const q = gameQuestions[gameIdx];
-  const isOk = chosen.trim() === answer.trim();
-
+function checkTableSimOption(chosen, expected, btn) {
+  const isOk = chosen === expected;
   if (gameTimeMode === 'total') {
     totalGameAnswers[gameIdx] = { isCorrect: isOk, choice: chosen };
     document.querySelectorAll('#gameOptionsGrid .opt-btn').forEach(b => b.classList.remove('selected-ans'));
@@ -2764,26 +3110,25 @@ function checkTableSimOption(chosen, answer, btn) {
   if (gameLocked) return;
   gameLocked = true;
   clearInterval(gameInterval);
+  const q = gameQuestions[gameIdx];
   if (isOk) {
-    gameCorrect++;
     btn.classList.add('correct');
+    gameCorrect++;
     document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri natija!</div>`;
   } else {
-    gameWrong++;
     btn.classList.add('wrong');
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>Kutilgan natija: <code>${answer}</code></div>`;
+    gameWrong++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri natija: <code>${expected}</code></div>`;
   }
-  sendRoomProgress(isOk, q.sim.query, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
+  sendRoomProgress(isOk, q.sim.query, gameIdx + 1 >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1200);
 }
 
-/* 6. Tezkor SQL Dueti (Blitz) */
-function checkTrueFalseOption(userBool, btn) {
+function checkTrueFalseOption(userChoice, btn) {
   const q = gameQuestions[gameIdx];
-  const isOk = userBool === Boolean(q.tf_is_true);
-
+  const isOk = userChoice === q.tf_is_true;
   if (gameTimeMode === 'total') {
-    totalGameAnswers[gameIdx] = { isCorrect: isOk, boolVal: userBool };
+    totalGameAnswers[gameIdx] = { isCorrect: isOk, boolVal: userChoice };
     document.querySelectorAll('#gameOptionsGrid .opt-btn').forEach(b => b.classList.remove('selected-ans'));
     btn.classList.add('selected-ans');
     renderGameTotalNav();
@@ -2794,16 +3139,16 @@ function checkTrueFalseOption(userBool, btn) {
   gameLocked = true;
   clearInterval(gameInterval);
   if (isOk) {
-    gameCorrect++;
     btn.classList.add('correct');
-    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri!</div>`;
+    gameCorrect++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="success-banner">✅ To'g'ri topdingiz!</div>`;
   } else {
-    gameWrong++;
     btn.classList.add('wrong');
-    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Xato!</strong>To'g'ri SQL: <code>${q.sql_answer}</code></div>`;
+    gameWrong++;
+    document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>❌ Noto'g'ri!</strong>To'g'ri SQL: <code>${q.sql_answer}</code></div>`;
   }
-  sendRoomProgress(isOk, q.question, (gameIdx + 1) >= gameQuestions.length);
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1100);
+  sendRoomProgress(isOk, q.question, gameIdx + 1 >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1200);
 }
 
 function handleGameTimeout() {
@@ -2811,31 +3156,26 @@ function handleGameTimeout() {
   gameLocked = true;
   gameWrong++;
   const q = gameQuestions[gameIdx];
-  sendRoomProgress(false, q.question, (gameIdx + 1) >= gameQuestions.length);
   document.getElementById('gameFeedback').innerHTML = `<div class="error-banner"><strong>⏰ Vaqt tugadi!</strong>To'g'ri javob: <code>${q.sql_answer}</code></div>`;
-  setTimeout(() => { gameIdx++; renderGameStep(); }, 1400);
+  sendRoomProgress(false, q.question, gameIdx + 1 >= gameQuestions.length);
+  setTimeout(() => { gameIdx++; renderGameStep(); }, 1300);
 }
 
 function updateTimerDisplay(elId, sec) {
   const el = document.getElementById(elId);
-  const m = String(Math.floor(Math.max(0, sec) / 60)).padStart(2, '0');
-  const s = String(Math.max(0, sec) % 60).padStart(2, '0');
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
   el.textContent = `${m}:${s}`;
-  if (sec <= 5) el.classList.add('danger');
+  if (sec <= 7) el.classList.add('danger');
   else el.classList.remove('danger');
 }
 
-/* ================= KIRISH & SAVOL QO'SHISH ================= */
+/* ================= KIRISH (FAQAT TEST/SAVOL QO'SHISH) ================= */
 async function checkTeacherAuth() {
   const res = await fetch('/api/teacher/status');
   const data = await res.json();
-  if (data.authenticated) {
-    document.getElementById('teacherLoginCard').style.display = 'none';
-    document.getElementById('teacherDashboard').style.display = 'block';
-  } else {
-    document.getElementById('teacherLoginCard').style.display = 'block';
-    document.getElementById('teacherDashboard').style.display = 'none';
-  }
+  document.getElementById('teacherLoginCard').style.display = data.authenticated ? 'none' : 'block';
+  document.getElementById('teacherDashboard').style.display = data.authenticated ? 'block' : 'none';
 }
 
 async function teacherLogin() {
@@ -2860,25 +3200,6 @@ async function teacherLogout() {
   checkTeacherAuth();
 }
 
-async function changeAdminCredentials() {
-  const new_login = document.getElementById('newAdminLogin').value;
-  const new_password = document.getElementById('newAdminPass').value;
-  const res = await fetch('/api/teacher/change_credentials', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ new_login, new_password })
-  });
-  const data = await res.json();
-  const msg = document.getElementById('credChangeMsg');
-  if (!data.ok) {
-    msg.innerHTML = `<div class="error-banner">${data.error}</div>`;
-  } else {
-    msg.innerHTML = `<div class="success-banner">✅ Login va parol yangilandi!</div>`;
-    document.getElementById('newAdminLogin').value = '';
-    document.getElementById('newAdminPass').value = '';
-  }
-}
-
 async function submitNewQuestion() {
   const payload = {
     topic: document.getElementById('addTopic').value,
@@ -2897,18 +3218,50 @@ async function submitNewQuestion() {
   const data = await res.json();
   const msg = document.getElementById('addQMsg');
   if (!data.ok) {
-    msg.innerHTML = `<div class="error-banner"><strong>❌ Xato:</strong>${data.error}</div>`;
+    msg.innerHTML = `<div class="error-banner">${data.error}</div>`;
   } else {
-    msg.innerHTML = `<div class="success-banner">✅ Savol bazaga qo'shildi! Jami savollar: ${data.total}</div>`;
+    msg.innerHTML = `<div class="success-banner">✅ Savol bazaga qo'shildi!</div>`;
     ['addQText', 'addOptA', 'addOptB', 'addOptC', 'addOptD'].forEach(id => document.getElementById(id).value = '');
   }
 }
 
-initMenus();
-addColumnRow('id', 'INTEGER', true);
-addColumnRow('ism', 'TEXT', false);
-addColumnRow('ball', 'INTEGER', false);
-loadUserTables();
+async function changeAdminCredentials() {
+  const new_login = document.getElementById('newAdminLogin').value.trim();
+  const new_password = document.getElementById('newAdminPass').value.trim();
+  const res = await fetch('/api/teacher/change_credentials', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ new_login, new_password })
+  });
+  const data = await res.json();
+  const msg = document.getElementById('credChangeMsg');
+  if (!data.ok) {
+    msg.innerHTML = `<div class="error-banner">${data.error}</div>`;
+  } else {
+    msg.innerHTML = `<div class="success-banner">✅ Yangi login va parol muvaffaqiyatli saqlandi!</div>`;
+    document.getElementById('newAdminLogin').value = '';
+    document.getElementById('newAdminPass').value = '';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initMenus();
+  addColumnRow('id', 'INTEGER', true);
+  addColumnRow('ism', 'TEXT', false);
+  addColumnRow('ball', 'INTEGER', false);
+  loadUserTables();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const roomParam = urlParams.get('room');
+  if (roomParam) {
+    document.getElementById('joinRoomCodeInput').value = roomParam.trim().toUpperCase();
+    const jonliBtn = document.querySelectorAll('.nav-btn')[5];
+    switchTab('jonli', jonliBtn);
+    setTimeout(() => {
+      document.getElementById('roomPlayerName').focus();
+    }, 150);
+  }
+});
 </script>
 </body>
 </html>
@@ -2925,4 +3278,5 @@ def index():
     )
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
